@@ -4,10 +4,13 @@ import { useStore } from '../store';
 import { Btn, Chip, Dot, Glow, Grad, T } from '../ui';
 import { C, F, PALETTE } from '../theme';
 import { weekLabels, monthKey, monthName, prevMonth, shortDate, today, weekDays } from '../dates';
-import { goalProgress, habitMonth, markOn, weekCount, weeklyTarget } from '../stats';
+import { markOn, weekCount, weeklyTarget } from '../stats';
+import { monthRecap } from '../recap';
+import Bonsai from '../Bonsai';
 import { toPng } from 'html-to-image';
 
 const W = 346, H = 615; // proporción de story 9:16
+const GOLD = '#f6d065';
 
 export default function Recaps() {
   const { s } = useStore();
@@ -24,19 +27,16 @@ export default function Recaps() {
 
   const key = which === 'this' ? monthKey(t) : prevMonth(monthKey(t));
   const habits = s.habits.filter((h) => !h.archived);
-  const rows = habits.map((h) => ({ h, m: habitMonth(s.marks, h, key) }));
-  const avg = rows.length ? Math.round(rows.reduce((a, r) => a + r.m.pct, 0) / rows.length) : 0;
-  const totalDone = rows.reduce((a, r) => a + r.m.done, 0);
-  const top = [...rows].sort((a, b) => b.m.done - a.m.done)[0];
-  const second = [...rows].sort((a, b) => b.m.done - a.m.done)[1];
-  const refDate = which === 'this' ? t : `${key}-28`;
-  const goals = s.goals.filter((g) => g.period === 'month' || g.period === 'deadline');
+  const rc = monthRecap(habits, s.marks, s.goals, s.entries, s.priorities, key);
+  const extra = (rc.priorities > 0 ? 1 : 0) + (rc.returns > 0 ? 1 : 0);
+  const maxLines = (rc.goals.length ? 4 : 5) - (extra === 2 ? 1 : 0) - (rc.sub.length > 40 ? 1 : 0);
+  const top = mode === 'month' ? rc.lines[0]?.habit : undefined;
+  const second = mode === 'month' ? rc.lines[1]?.habit : undefined;
 
   const days = weekDays(t);
   const weekRows = habits.map((h) => ({ h, n: weekCount(s.marks, h, t), target: weeklyTarget(h) }));
   const weekMet = weekRows.filter((r) => r.n >= r.target).length;
   const weekTotal = weekRows.reduce((a, r) => a + r.n, 0);
-  const fmt = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 
   const exportImg = async () => {
     if (Platform.OS !== 'web' || !ref.current) return;
@@ -86,8 +86,8 @@ export default function Recaps() {
         <View style={{ alignItems: 'center' }}>
           <View style={{ width: W * sc, height: H * sc }}>
           <View ref={ref} collapsable={false} style={{ width: W, height: H, backgroundColor: C.negro, borderRadius: 24, overflow: 'hidden', padding: 26, borderWidth: 1, borderColor: C.borde, marginLeft: (W * sc - W) / 2, marginTop: (H * sc - H) / 2, transform: [{ scale: sc }] }}>
-            {top && <Glow color={PALETTE[top.h.color].a} size={420} style={{ top: -170, right: -170 }} />}
-            {second && <Glow color={PALETTE[second.h.color].a} size={380} style={{ bottom: -160, left: -170 }} />}
+            {top && <Glow color={PALETTE[top.color].a} size={360} style={{ top: -60, left: W / 2 - 180 }} />}
+            {second && <Glow color={PALETTE[second.color].a} size={380} style={{ bottom: -170, left: -180 }} />}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 30, letterSpacing: -1.3, color: C.hueso }}>Tesela</T>
               <T v="small">{mode === 'month' ? `${monthName(key)}${which === 'this' ? ' · hasta hoy' : ''}` : `${shortDate(days[0])} – ${shortDate(days[6])}`}</T>
@@ -95,44 +95,47 @@ export default function Recaps() {
 
             {mode === 'month' ? (
               <>
-                <View style={{ marginTop: 26 }}>
-                  <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 96, lineHeight: 96, letterSpacing: -5, color: C.hueso }}>{avg}<T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 44, color: C.texto2 }}> %</T></T>
-                  <T v="accent" style={{ fontSize: 22, color: '#c9c6be', marginTop: 4 }}>de lo que te propusiste.</T>
-                  <T v="small" style={{ marginTop: 4 }}>{totalDone} veces en {monthName(key)}</T>
+                <View style={{ alignItems: 'center', marginTop: 16 }}>
+                  <Bonsai fill={rc.fill} width={132} />
                 </View>
-                <View style={{ marginTop: 24, gap: 14 }}>
-                  {rows.slice(0, goals.length ? 4 : 5).map(({ h, m }) => {
-                    const diff = m.done - m.prevDone;
-                    return (
-                      <View key={h.id} style={{ gap: 6 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                          <Dot color={h.color} size={8} />
-                          <T v="name" style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>{h.name}</T>
-                          <T v="num" style={{ fontSize: 15 }}>{m.pct} %</T>
-                        </View>
-                        <View style={{ height: 6, borderRadius: 999, backgroundColor: C.elevado, overflow: 'hidden' }}>
-                          {m.pct > 0 && <Grad color={h.color} w={`${m.pct}%`} h={6} r={6} deg={90} />}
-                        </View>
-                        <T v="small" style={{ fontSize: 12 }}>
-                          {m.done} de {m.expected}{h.unit && m.valueSum ? ` · ${fmt(m.valueSum)} ${h.unit}` : ''}
-                          {`  ·  ${diff > 0 ? '+' : ''}${diff === 0 ? 'igual que' : `${diff} vs.`} ${monthName(prevMonth(key))}`}
-                        </T>
+                <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 30, lineHeight: 31, letterSpacing: -1.3, color: C.hueso, marginTop: 14 }}>
+                  {rc.daysWithSomething} {rc.daysWithSomething === 1 ? 'día' : 'días'}{'\n'}con algo hecho.
+                </T>
+                <T v="accent" style={{ fontSize: 16, lineHeight: 20, color: '#c9c6be', marginTop: 4 }}>{rc.sub}</T>
+                {(rc.priorities > 0 || rc.returns > 0) && (
+                  <View style={{ marginTop: 10, gap: 3 }}>
+                    {rc.priorities > 0 && (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                        <View style={{ width: 7, height: 7, borderRadius: 2, backgroundColor: GOLD, transform: [{ rotate: '45deg' }] }} />
+                        <T v="small" style={{ fontSize: 12.5, color: GOLD }}>{rc.priorities} {rc.priorities === 1 ? 'prioridad cumplida' : 'prioridades cumplidas'}</T>
                       </View>
-                    );
-                  })}
+                    )}
+                    {rc.returns > 0 && (
+                      <T v="small" style={{ fontSize: 12.5, color: '#c9c6be', paddingLeft: rc.priorities > 0 ? 14 : 0 }}>Volviste {rc.returns === 1 ? 'una vez' : `${rc.returns} veces`} después de parar unos días.</T>
+                    )}
+                  </View>
+                )}
+                <View style={{ marginTop: 14, gap: 9 }}>
+                  {rc.lines.slice(0, maxLines).map((l) => (
+                    <View key={l.habit.id} style={{ flexDirection: 'row', gap: 9 }}>
+                      <View style={{ paddingTop: 7 }}><Dot color={l.habit.color} size={7} /></View>
+                      <View style={{ flex: 1 }}>
+                        <T numberOfLines={1} style={{ fontSize: 14, color: C.texto2 }}>
+                          <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 18, letterSpacing: -0.6, color: C.hueso }}>{l.big}</T>{'  '}{l.rest}
+                        </T>
+                        {!!l.small && <T v="small" style={{ fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>{l.small}</T>}
+                      </View>
+                    </View>
+                  ))}
                 </View>
-                {goals.length > 0 && (
-                  <View style={{ marginTop: 16, flexDirection: 'row', flexWrap: 'nowrap', gap: 6, overflow: 'hidden' }}>
-                    {goals.slice(0, rows.length >= 4 ? 2 : 3).map((g) => {
-                      const p = goalProgress(s.entries, g, refDate);
-                      const ok = g.target ? p >= g.target : false;
-                      return (
-                        <View key={g.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: C.borde, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
-                          <Dot color={g.color} size={7} />
-                          <T v="small" style={{ fontSize: 12, color: C.hueso }}>{g.period === 'deadline' ? g.name : `${g.name} · ${p}/${g.target}`}{ok ? ' ✓' : ''}</T>
-                        </View>
-                      );
-                    })}
+                {rc.goals.length > 0 && (
+                  <View style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.borde, gap: 5 }}>
+                    {rc.goals.slice(0, 2).map(({ goal, text, ok }) => (
+                      <View key={goal.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Dot color={goal.color} size={6} />
+                        <T v="small" numberOfLines={1} style={{ flex: 1, fontSize: 12, color: ok ? C.hueso : '#c9c6be' }}>{text}</T>
+                      </View>
+                    ))}
                   </View>
                 )}
               </>
@@ -169,6 +172,7 @@ export default function Recaps() {
 
         )}
         {habits.length > 0 && <Btn title={busy ? 'Generando…' : 'Comparte tu progreso'} onPress={exportImg} disabled={busy || Platform.OS !== 'web'} />}
+        {mode === 'month' && habits.length > 0 && <T v="small" style={{ textAlign: 'center' }}>El bonsái se llena con tus marcas del mes. Lleno, habrías hecho todo lo que te propusiste.</T>}
         <T v="small" style={{ textAlign: 'center' }}>El recap mensual completo llega el último día del mes; el de la semana, cada domingo.</T>
       </ScrollView>
 
