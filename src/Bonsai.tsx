@@ -103,7 +103,10 @@ export default function Bonsai({ fill, width, instant, reduce, gold }: Props) {
           height: grown || instant ? `${(f.share * 100).toFixed(2)}%` : "0%",
           background: grad(f.habit.color, 90),
           flex: 'none',
-          transition: instant || reduce ? 'none' : `height ${dur}ms ${last ? 'cubic-bezier(.2,.7,.3,1)' : 'linear'} ${Math.round(before * T)}ms`,
+          // Primero se llena franja a franja; después, cada cambio (marcar un hábito) sube enseguida.
+          transition: instant || reduce ? 'none'
+            : lit ? 'height 650ms cubic-bezier(.2,.8,.2,1)'
+            : `height ${dur}ms ${last ? 'cubic-bezier(.2,.7,.3,1)' : 'linear'} ${Math.round(before * T)}ms`,
         },
       });
     }),

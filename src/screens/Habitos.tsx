@@ -55,7 +55,7 @@ export default function Habitos() {
               <Dot color={g.color} />
               <View style={{ flex: 1 }}>
                 <T v="name">{g.name}</T>
-                <T v="small">{g.period === 'deadline' ? `Faltan ${Math.max(0, daysLeft(g))} días` : `${p} de ${g.target} ${g.unit ?? ''} · ${goalPeriodLabel(g)}`}</T>
+                <T v="small">{g.period === 'deadline' ? `Faltan ${Math.max(0, daysLeft(g))} días` : `${String(Math.round(p * 10) / 10).replace(".", ",")} de ${g.target} ${g.unit ?? ''} · ${goalPeriodLabel(g)}`}</T>
               </View>
             </View>
             {g.period === 'deadline' ? <Bar pct={timeElapsedPct(g)} color={g.color} h={5} />

@@ -5,13 +5,14 @@ import { useStore } from '../store';
 import { useNav } from '../nav';
 import { Avatars, Bar, Card, CheckCircle, Dot, Segments, T } from '../ui';
 import { C, F } from '../theme';
-import { daysBetween, weekLabels, shortDate, today, weekDays } from '../dates';
-import { daysLeft, freqLabel, goalPeriodLabel, goalProgress, markOn, timeElapsedPct, totalMarks, weekCount, weeklyTarget } from '../stats';
+import { daysBetween, shortDate, today } from '../dates';
+import { daysLeft, freqLabel, goalProgress, markOn, timeElapsedPct, totalMarks, weekCount, weeklyTarget } from '../stats';
 import { Habit } from '../types';
 import MarkSheet from './MarkSheet';
 import { Enter, ND, Press, tick, useMotion } from '../motion';
 import PriorityCard from './Prioridad';
 import { PALETTE } from '../theme';
+import Bonsai from '../Bonsai';
 
 export default function Hoy() {
   const { s, toggleMark } = useStore();
@@ -24,8 +25,21 @@ export default function Hoy() {
   const goals = s.goals.filter((g) => !g.archived);
   const empty = habits.length === 0 && goals.length === 0;
   const doneToday = habits.filter((h) => markOn(s.marks, h.id, t)).length;
-  const days = weekDays(t);
-  const activeDay = (d: string) => s.marks.some((m) => m.date === d);
+  const [tab, setTab] = useState<'h' | 'o'>('h');
+  const { height } = useWindowDimensions();
+  const { reduce } = useMotion();
+
+  // Bonsái de hoy: se llena con lo que toca hoy (hábitos diarios y semanales aún sin cumplir esta semana).
+  const due = habits.filter((h) => {
+    if (h.freq.kind === 'daily' || markOn(s.marks, h.id, t)) return true;
+    return weekCount(s.marks, h, t) < weeklyTarget(h);
+  });
+  const doneMarks = due.map((h) => ({ h, m: markOn(s.marks, h.id, t) })).filter((x) => x.m);
+  const dueDone = doneMarks.length;
+  // en el orden en que se marcaron: lo último marcado queda arriba
+  const fill = doneMarks
+    .sort((a, b) => (a.m!.at ?? '').localeCompare(b.m!.at ?? ''))
+    .map(({ h }) => ({ habit: h, share: 1 / Math.max(1, due.length) }));
 
   // Días seguidos sin ninguna marca justo antes de hoy (0 si ayer hubo algo o si nunca ha marcado nada).
   const pauseBefore = () => {
@@ -70,28 +84,28 @@ export default function Hoy() {
         </View>
         {empty ? <EmptyHero name={s.name} onCreate={(k) => nav.openCreate(k)} /> : null}
 
+        {empty ? null : (
+          <View style={{ alignItems: 'center', marginTop: -4, marginBottom: 16 }}>
+            <Bonsai fill={fill} width={height < 620 ? 92 : height < 720 ? 120 : 148} reduce={reduce} gold={prio?.done ? 1 : 0} />
+            <T v="sec" style={{ marginTop: 10 }}>
+              {due.length === 0 ? 'Nada pendiente hoy.' : dueDone === due.length ? 'Todo lo de hoy, hecho.' : <><T v="name">{dueDone} de {due.length}</T> hechos hoy</>}
+            </T>
+          </View>
+        )}
+
         <PriorityCard />
 
         {empty ? null : (<>
-        {/* Semana */}
-        <View style={{ flexDirection: 'row', gap: 4, marginBottom: 20 }}>
-          {days.map((d, i) => {
-            const isT = d === t;
-            return (
-              <View key={d} style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 8, borderRadius: 12, backgroundColor: isT ? C.hueso : 'transparent' }}>
-                <T v="small" style={{ fontSize: 12, color: isT ? '#3a3a3a' : C.texto2 }}>{weekLabels()[i]}</T>
-                <T v="num" style={{ fontSize: 15, color: isT ? C.negro : d > t ? C.apagado : C.hueso }}>{Number(d.slice(8))}</T>
-                <View style={{ width: 5, height: 5, borderRadius: 5, backgroundColor: activeDay(d) ? (isT ? C.negro : C.hueso) : 'transparent' }} />
-              </View>
-            );
-          })}
+        <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: C.tarjeta, borderWidth: 1, borderColor: C.borde, borderRadius: 14, padding: 3, marginBottom: 10 }}>
+          {([['h', `Hábitos · ${doneToday}/${habits.length}`], ['o', `Objetivos · ${goals.length}`]] as const).map(([k, label]) => (
+            <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}
+              style={{ flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: 'center', backgroundColor: tab === k ? C.hueso : 'transparent' }}>
+              <T style={{ fontFamily: F.texto, fontWeight: '500', fontSize: 14, color: tab === k ? C.negro : C.texto2 }}>{label}</T>
+            </Pressable>
+          ))}
         </View>
 
-        {/* Hábitos */}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
-          <T v="h2">Hábitos</T>
-          {habits.length ? <T v="sec">{doneToday} de {habits.length} hoy</T> : null}
-        </View>
+        {tab === 'h' ? (<>
         {habits.length === 0 ? (
           <Press onPress={() => nav.openCreate('habit')} accessibilityRole="button">
             <Card><T v="body">Aquí van los hábitos que quieres construir. Empieza por uno.</T><T v="name" style={{ marginTop: 8 }}>Crear hábito</T></Card>
@@ -118,10 +132,7 @@ export default function Hoy() {
           </View>
         )}
 
-        {/* Objetivos */}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 22, marginBottom: 10 }}>
-          <T v="h2">Objetivos</T>
-        </View>
+        </>) : (<>
         {goals.length === 0 ? (
           <Press onPress={() => nav.openCreate('goal')} accessibilityRole="button">
             <Card><T v="body">Una meta con número o con fecha: «3 libros este mes», «Hyrox el 13 de marzo».</T><T v="name" style={{ marginTop: 8 }}>Crear objetivo</T></Card>
@@ -148,7 +159,7 @@ export default function Hoy() {
                     ) : (
                       <>
                         <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 26, letterSpacing: -0.8, color: C.hueso }}>
-                          {p}<T v="sec" style={{ fontSize: 15 }}> de {g.target} {g.unit ?? ''}</T>
+                          {String(Math.round(p * 10) / 10).replace('.', ',')}<T v="sec" style={{ fontSize: 15 }}> de {g.target} {g.unit ?? ''}</T>
                         </T>
                         {g.target && g.target <= 10 ? <Segments total={g.target} filled={p} color={g.color} /> : <Bar pct={g.target ? (p / g.target) * 100 : 0} color={g.color} h={5} />}
                       </>
@@ -160,6 +171,7 @@ export default function Hoy() {
             })}
           </View>
         )}
+        </>)}
         </>)}
       </ScrollView>
       <MarkSheet habit={sheet} onClose={() => setSheet(null)} />
