@@ -2,6 +2,16 @@
 // Al publicar una versión: sube VERSION en web.ts y añade su entrada arriba del todo.
 export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
   {
+    v: 'beta 0.6',
+    fecha: '9 dic 2026',
+    items: [
+      'Hoy empieza con tu bonsái del día: se llena con cada hábito que marcas.',
+      'Al cumplir la prioridad, el bonsái se enciende en dorado. En el recap brilla más cuantas más prioridades cumplas.',
+      'Hábitos y objetivos, en dos pestañas debajo de la prioridad.',
+      'La imagen para compartir ya lleva el bonsái también en iPhone.',
+    ],
+  },
+  {
     v: 'beta 0.5',
     fecha: '9 dic 2026',
     items: [
