@@ -5,7 +5,7 @@ import { useStore } from '../store';
 import { useNav } from '../nav';
 import { Avatars, Bar, Card, CheckCircle, Dot, Segments, T } from '../ui';
 import { C, F } from '../theme';
-import { weekLabels, shortDate, today, weekDays } from '../dates';
+import { daysBetween, weekLabels, shortDate, today, weekDays } from '../dates';
 import { daysLeft, freqLabel, goalPeriodLabel, goalProgress, markOn, timeElapsedPct, totalMarks, weekCount, weeklyTarget } from '../stats';
 import { Habit } from '../types';
 import MarkSheet from './MarkSheet';
@@ -27,12 +27,21 @@ export default function Hoy() {
   const days = weekDays(t);
   const activeDay = (d: string) => s.marks.some((m) => m.date === d);
 
+  // Días seguidos sin ninguna marca justo antes de hoy (0 si ayer hubo algo o si nunca ha marcado nada).
+  const pauseBefore = () => {
+    if (s.marks.some((m) => m.date === t)) return 0;
+    const last = s.marks.reduce((a, m) => (m.date < t && m.date > a ? m.date : a), '');
+    return last ? daysBetween(last, t) - 1 : 0;
+  };
+
   const onToggle = (h: Habit) => {
+    const pause = pauseBefore();
     const nowDone = toggleMark(h.id);
     if (!nowDone) return;
     tick();
     if (h.unit) setSheet(h);
-    else {
+    if (pause >= 2) nav.toast(`Volviste tras ${pause} días sin marcar. ${h.name}, hecho.`);
+    else if (!h.unit) {
       const wk = weekCount(s.marks, h, t) + 1;
       nav.toast(h.freq.kind === 'weekly' ? `${h.name}: ${Math.min(wk, h.freq.times)} de ${h.freq.times} esta semana. Hecho.` : `${h.name}. Hecho.`);
     }

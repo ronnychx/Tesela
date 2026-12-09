@@ -15,7 +15,7 @@ export type Habit = {
   archived?: boolean;
 };
 
-export type Mark = { habitId: string; date: string; value?: number; note?: string };
+export type Mark = { habitId: string; date: string; value?: number; note?: string; at?: string }; // at: momento en que se marcó (ISO), solo si se marcó el mismo día
 
 export type Goal = {
   id: string;
@@ -36,6 +36,7 @@ export type Priority = { date: string; text: string; done: boolean };
 export type Settings = {
   weekStart: 'lun' | 'dom';
   reduceMotion: boolean;
+  recapHidden?: string[]; // hábitos y objetivos que no salen en el recap ni en la imagen para stories
 };
 
 export type State = {

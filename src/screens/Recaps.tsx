@@ -1,11 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { Image, Modal, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useStore } from '../store';
-import { Btn, Chip, Dot, Glow, Grad, T } from '../ui';
+import { Btn, Chip, Dot, Glow, T } from '../ui';
 import { C, F, PALETTE } from '../theme';
-import { weekLabels, monthKey, monthName, prevMonth, shortDate, today, weekDays } from '../dates';
-import { markOn, weekCount, weeklyTarget } from '../stats';
-import { monthRecap } from '../recap';
+import { monthKey, monthName, prevMonth, shortDate, today, weekDays } from '../dates';
+import { monthRecap, weekRecap } from '../recap';
+import { ColorKey } from '../theme';
 import { useMotion } from '../motion';
 import Bonsai from '../Bonsai';
 import { toPng } from 'html-to-image';
@@ -14,7 +14,7 @@ const W = 346, H = 615; // proporción de story 9:16
 const GOLD = '#f6d065';
 
 export default function Recaps() {
-  const { s } = useStore();
+  const { s, setSettings } = useStore();
   const { reduce } = useMotion();
   const t = today();
   const [mode, setMode] = useState<'month' | 'week'>('month');
@@ -28,17 +28,25 @@ export default function Recaps() {
   const ref = useRef<any>(null);
 
   const key = which === 'this' ? monthKey(t) : prevMonth(monthKey(t));
-  const habits = s.habits.filter((h) => !h.archived);
-  const rc = monthRecap(habits, s.marks, s.goals, s.entries, s.priorities, key);
-  const extra = (rc.priorities > 0 ? 1 : 0) + (rc.returns > 0 ? 1 : 0);
-  const maxLines = (rc.goals.length ? 4 : 5) - (extra === 2 ? 1 : 0) - (rc.sub.length > 40 ? 1 : 0);
-  const top = mode === 'month' ? rc.lines[0]?.habit : undefined;
-  const second = mode === 'month' ? rc.lines[1]?.habit : undefined;
-
   const days = weekDays(t);
-  const weekRows = habits.map((h) => ({ h, n: weekCount(s.marks, h, t), target: weeklyTarget(h) }));
-  const weekMet = weekRows.filter((r) => r.n >= r.target).length;
-  const weekTotal = weekRows.reduce((a, r) => a + r.n, 0);
+  const hidden = new Set(s.settings.recapHidden ?? []);
+  const allHabits = s.habits.filter((h) => !h.archived);
+  const allGoals = s.goals.filter((g) => !g.archived && (mode === 'month' ? g.period !== 'week' : g.period === 'week'));
+  const habits = allHabits.filter((h) => !hidden.has(h.id));
+  const goals = allGoals.filter((g) => !hidden.has(g.id));
+  const rc = mode === 'month'
+    ? monthRecap(habits, s.marks, goals, s.entries, s.priorities, key)
+    : weekRecap(habits, s.marks, goals, s.entries, s.priorities);
+  const extra = (rc.priorities > 0 ? 1 : 0) + (rc.returns > 0 ? 1 : 0);
+  const maxLines = (rc.goals.length ? 4 : 5) - (extra === 2 ? 1 : 0);
+  const top = rc.lines[0]?.habit;
+  const second = rc.lines[1]?.habit;
+  const toggle = (id: string) => {
+    const next = new Set(hidden);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    setSettings({ recapHidden: [...next] });
+  };
+  const pickable: { id: string; name: string; color: ColorKey }[] = [...allHabits, ...allGoals];
 
   const exportImg = async () => {
     if (Platform.OS !== 'web' || !ref.current) return;
@@ -79,7 +87,7 @@ export default function Recaps() {
           {mode === 'month' && <Chip label={monthName(prevMonth(monthKey(t)))} active={which === 'prev'} onPress={() => setWhich('prev')} />}
         </View>
 
-        {habits.length === 0 ? (
+        {allHabits.length === 0 ? (
           <View style={{ backgroundColor: C.tarjeta, borderWidth: 1, borderColor: C.borde, borderRadius: 20, padding: 22, gap: 8 }}>
             <T v="name">Tu primer recap está por llegar.</T>
             <T v="sec">Crea tus hábitos y márcalos cada día. Aquí verás tu semana y, a fin de mes, el recap de cómo lo has hecho.</T>
@@ -95,13 +103,12 @@ export default function Recaps() {
               <T v="small">{mode === 'month' ? `${monthName(key)}${which === 'this' ? ' · hasta hoy' : ''}` : `${shortDate(days[0])} – ${shortDate(days[6])}`}</T>
             </View>
 
-            {mode === 'month' ? (
-              <>
+            <>
                 <View style={{ alignItems: 'center', marginTop: 16 }}>
-                  <Bonsai key={key} fill={rc.fill} width={132} instant={exporting} reduce={reduce} />
+                  <Bonsai key={mode === 'month' ? key : days[0]} fill={rc.fill} width={132} instant={exporting} reduce={reduce} />
                 </View>
                 <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 30, lineHeight: 31, letterSpacing: -1.3, color: C.hueso, marginTop: 14 }}>
-                  Tu bonsái{'\n'}de {monthName(key)}.
+                  Tu bonsái{'\n'}{mode === 'month' ? `de ${monthName(key)}` : 'de la semana'}.
                 </T>
                 <T v="accent" style={{ fontSize: 16, lineHeight: 20, color: '#c9c6be', marginTop: 4 }}>{rc.sub}</T>
                 {(rc.priorities > 0 || rc.returns > 0) && (
@@ -141,30 +148,7 @@ export default function Recaps() {
                     ))}
                   </View>
                 )}
-              </>
-            ) : (
-              <>
-                <View style={{ marginTop: 26 }}>
-                  <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 96, lineHeight: 96, letterSpacing: -5, color: C.hueso }}>{weekTotal}</T>
-                  <T v="accent" style={{ fontSize: 22, color: '#c9c6be', marginTop: 4 }}>veces esta semana.</T>
-                  <T v="small" style={{ marginTop: 4 }}>{weekMet} de {weekRows.length} hábitos ya cumplidos</T>
-                </View>
-                <View style={{ marginTop: 26, gap: 12 }}>
-                  <View style={{ flexDirection: 'row', gap: 4, paddingLeft: 92 }}>
-                    {weekLabels().map((d) => <T key={d} v="small" style={{ flex: 1, fontSize: 11, textAlign: 'center' }}>{d}</T>)}
-                  </View>
-                  {weekRows.slice(0, 6).map(({ h, n, target }) => (
-                    <View key={h.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                      <T v="name" numberOfLines={1} style={{ width: 88, fontSize: 14 }}>{h.name}</T>
-                      {days.map((d) => markOn(s.marks, h.id, d)
-                        ? <Grad key={d} color={h.color} w={0} h={22} r={6} style={{ flex: 1 }} />
-                        : <View key={d} style={{ flex: 1, height: 22, borderRadius: 6, backgroundColor: C.elevado, opacity: d > t ? 0.4 : 1 }} />)}
-                      <T v="num" style={{ width: 34, textAlign: 'right', fontSize: 13 }}>{n}/{target}</T>
-                    </View>
-                  ))}
-                </View>
-              </>
-            )}
+            </>
             <View style={{ position: 'absolute', left: 26, right: 26, bottom: 22, flexDirection: 'row', justifyContent: 'space-between' }}>
               <T v="small" style={{ fontSize: 12 }}>{s.name || 'Tú'}</T>
               <T v="small" style={{ fontSize: 12 }}>tesela.app</T>
@@ -174,9 +158,27 @@ export default function Recaps() {
         </View>
 
         )}
-        {habits.length > 0 && <Btn title={busy ? 'Generando…' : 'Comparte tu progreso'} onPress={exportImg} disabled={busy || Platform.OS !== 'web'} />}
-        {mode === 'month' && habits.length > 0 && <T v="small" style={{ textAlign: 'center' }}>El bonsái se llena con tus marcas del mes. Lleno, habrías hecho todo lo que te propusiste.</T>}
-        <T v="small" style={{ textAlign: 'center' }}>El recap mensual completo llega el último día del mes; el de la semana, cada domingo.</T>
+        {allHabits.length > 0 && (
+          <>
+            <Btn title={busy ? 'Generando…' : 'Comparte tu progreso'} onPress={exportImg} disabled={busy || Platform.OS !== 'web'} />
+            <View style={{ gap: 8, marginTop: 4 }}>
+              <T v="small">Qué sale en la imagen. Toca para quitarlo o volver a ponerlo.</T>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {pickable.map((it) => {
+                  const on = !hidden.has(it.id);
+                  return (
+                    <Pressable key={it.id} onPress={() => toggle(it.id)} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={`${it.name}: ${on ? 'sale en el recap' : 'oculto'}`}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: on ? C.borde : C.elevado, backgroundColor: on ? C.tarjeta : 'transparent', opacity: on ? 1 : 0.45 }}>
+                      <Dot color={it.color} size={8} />
+                      <T v="small" style={{ fontSize: 13, color: on ? C.hueso : C.texto2, textDecorationLine: on ? 'none' : 'line-through' }}>{it.name}</T>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+            <T v="small" style={{ textAlign: 'center', marginTop: 4 }}>El bonsái se llena con tus marcas{mode === 'month' ? ' del mes' : ' de la semana'}. Lleno, habrías hecho todo lo que te propusiste.</T>
+          </>
+        )}
       </ScrollView>
 
       <Modal visible={!!img} transparent animationType="fade" onRequestClose={() => setImg(null)}>

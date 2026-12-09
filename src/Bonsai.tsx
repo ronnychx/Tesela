@@ -1,6 +1,6 @@
 // El logo de Tesela como gráfico: se llena desde la maceta con los colores de cada hábito.
 import React, { useEffect, useState } from 'react';
-import { Image, Platform, View } from 'react-native';
+import { Image, Platform } from 'react-native';
 import { Habit } from './types';
 import { C, grad } from './theme';
 

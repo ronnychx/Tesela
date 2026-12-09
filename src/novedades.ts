@@ -2,6 +2,17 @@
 // Al publicar una versión: sube VERSION en web.ts y añade su entrada arriba del todo.
 export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
   {
+    v: 'beta 0.5',
+    fecha: '9 dic 2026',
+    items: [
+      'Recap nuevo: tu bonsái del mes o de la semana se llena con tus marcas al entrar. Lleno, has hecho todo lo que te propusiste.',
+      'El recap se cuenta en palabras, sin porcentajes: cuántas veces hiciste cada hábito, las prioridades cumplidas y las veces que volviste tras parar.',
+      'Puedes elegir qué hábitos y objetivos salen en la imagen para compartir.',
+      'Si vuelves a marcar tras unos días sin hacerlo, Tesela te lo dice.',
+      'Tipografía nueva: Hasköy.',
+    ],
+  },
+  {
     v: 'beta 0.4',
     fecha: '9 dic 2026',
     items: [

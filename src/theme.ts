@@ -32,7 +32,8 @@ export const grad = (k: ColorKey, deg = 135) =>
   `linear-gradient(${deg}deg, ${PALETTE[k].a}, ${PALETTE[k].b})`;
 
 export const F = {
-  display: 'Epilogue, "Helvetica Neue", Arial, sans-serif',
-  texto: '"DM Sans", system-ui, sans-serif',
-  acento: 'Fraunces, Georgia, serif',
+  // Hasköy (licencia OFL, libre): títulos en 700/800, texto en 400/500 y acentos en 300 cursiva.
+  display: 'Haskoy, "Helvetica Neue", Arial, sans-serif',
+  texto: 'Haskoy, system-ui, sans-serif',
+  acento: 'Haskoy, system-ui, sans-serif',
 };

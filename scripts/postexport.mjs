@@ -32,11 +32,11 @@ const head = `
     <meta name="description" content="Marca tus hábitos y objetivos cada día y recibe el recap de tu mes." />
 ${splash}
     <style id="tesela">
-      ${fontFace('Epilogue', 'epilogue-latin-700-normal.woff2', 700)}
-      ${fontFace('Epilogue', 'epilogue-latin-800-normal.woff2', 800)}
-      ${fontFace('DM Sans', 'dm-sans-latin-400-normal.woff2', 400)}
-      ${fontFace('DM Sans', 'dm-sans-latin-500-normal.woff2', 500)}
-      ${fontFace('Fraunces', 'fraunces-latin-300-italic.woff2', 300, true)}
+      ${fontFace('Haskoy', 'Haskoy-Regular.woff2', 400)}
+      ${fontFace('Haskoy', 'Haskoy-Medium.woff2', 500)}
+      ${fontFace('Haskoy', 'Haskoy-Bold.woff2', 700)}
+      ${fontFace('Haskoy', 'Haskoy-ExtraBold.woff2', 800)}
+      ${fontFace('Haskoy', 'Haskoy-LightItalic.woff2', 300, true)}
       html,body{background:#0a0a0a;color:#f4f2ec;-webkit-tap-highlight-color:transparent;overflow:hidden;overscroll-behavior:none}
       #root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box}
       input,textarea{outline:none}

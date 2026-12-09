@@ -18,6 +18,7 @@ export default function GoalDetail({ id }: { id: string }) {
   const p = goalProgress(s.entries, g, t);
   const days = periodDays(g, t);
   const left = g.period === 'deadline' ? daysLeft(g) : days.length ? daysBetween(t, days[days.length - 1]) : 0;
+  const since = Math.max(0, daysBetween(g.createdAt, t));
   const done = g.target ? p >= g.target : false;
   const entries = s.entries.filter((e) => e.goalId === g.id).sort((a, b) => (a.date < b.date ? 1 : -1));
   const fmt = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
@@ -50,7 +51,7 @@ export default function GoalDetail({ id }: { id: string }) {
             </View>
             <T v="sec">hasta el {g.deadline ? longDate(g.deadline).toLowerCase() : ''}</T>
             <Bar pct={timeElapsedPct(g)} color={g.color} h={8} />
-            <T v="small">{timeElapsedPct(g)} % del camino recorrido desde que lo creaste</T>
+            <T v="small">{since === 0 ? 'Lo has creado hoy' : `Lo creaste hace ${since} ${since === 1 ? 'día' : 'días'}`}</T>
           </>
         ) : (
           <>
@@ -66,7 +67,7 @@ export default function GoalDetail({ id }: { id: string }) {
               </View>
               <View style={{ flex: 1, backgroundColor: C.elevado, borderRadius: 14, padding: 12 }}>
                 <T style={{ fontFamily: F.display, fontWeight: '700', fontSize: 20, color: C.hueso }}>{done ? 'Cumplido' : `${fmt(Math.max(0, (g.target ?? 0) - p))} ${g.unit ?? ''}`}</T>
-                <T v="small">{done ? 'enhorabuena' : 'te faltan'}</T>
+                <T v="small">{done ? goalPeriodLabel(g) : 'te faltan'}</T>
               </View>
             </View>
           </>

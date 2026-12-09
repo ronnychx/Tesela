@@ -163,14 +163,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ...p,
           marks: exists
             ? p.marks.filter((m) => !(m.habitId === habitId && m.date === date))
-            : [...p.marks, { habitId, date }],
+            : [...p.marks, { habitId, date, ...(date === today() ? { at: new Date().toISOString() } : {}) }],
         }));
         return !exists;
       },
       saveMark: (habitId, date, value, note) =>
         set((p) => ({
           ...p,
-          marks: [...p.marks.filter((m) => !(m.habitId === habitId && m.date === date)), { habitId, date, value, note }],
+          marks: [
+            ...p.marks.filter((m) => !(m.habitId === habitId && m.date === date)),
+            { habitId, date, value, note, at: p.marks.find((m) => m.habitId === habitId && m.date === date)?.at ?? (date === today() ? new Date().toISOString() : undefined) },
+          ],
         })),
       setPriority: (text) =>
         set((p) => ({
