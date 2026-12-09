@@ -20,23 +20,43 @@ export const loadMask = async () => {
   return maskCache;
 };
 
-type Props = { fill: { habit: Habit; share: number }[]; width: number; instant?: boolean; reduce?: boolean };
+type Props = { fill: { habit: Habit; share: number }[]; width: number; instant?: boolean; reduce?: boolean; gold?: boolean };
+
+// Borde dorado (cuando hay prioridades cumplidas): contorno con drop-shadow sobre la silueta, y un brillo que respira.
+export const GOLD_EDGE = '#ffd24d';
+const edge = (glow: number) =>
+  // los drop-shadow se acumulan: 4 de 0,8 px dan un contorno de ~1,6 px
+  [[0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]]
+    .map(([x, y]) => `drop-shadow(${x}px ${y}px 0 ${GOLD_EDGE})`).join(' ') + ` drop-shadow(0 0 ${glow}px rgba(255,210,77,.6))`;
+let styled = false;
+const injectStyle = () => {
+  if (styled || typeof document === 'undefined') return;
+  styled = true;
+  const el = document.createElement('style');
+  el.textContent = `@keyframes tgold{0%,100%{filter:${edge(4)}}50%{filter:${edge(10)}}}.tgold{filter:${edge(4)};animation:tgold 2.6s ease-in-out infinite}.tgold.still{animation:none}`;
+  document.head.appendChild(el);
+};
 
 const START = 380; // espera a que termine la entrada de la pantalla
 // Tarda entre 1,5 s (casi vacío) y 2,2 s (lleno), para que se vea subir aunque el mes vaya flojo.
 const fillTime = (sum: number) => 1500 + 700 * Math.min(1, sum);
 
-export default function Bonsai({ fill, width, instant, reduce }: Props) {
+export default function Bonsai({ fill, width, instant, reduce, gold }: Props) {
   const height = Math.round(width * RATIO);
   const [mask, setMask] = useState<string | null>(maskCache);
   const [grown, setGrown] = useState(!!reduce);
+  const [lit, setLit] = useState(!!reduce);
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     let alive = true;
     loadMask().then((m) => alive && setMask(m)).catch(() => alive && setMask('./tree.png'));
+    injectStyle();
     const id = setTimeout(() => alive && setGrown(true), reduce ? 0 : START);
-    return () => { alive = false; clearTimeout(id); };
+    // El borde dorado se enciende cuando el bonsái termina de llenarse.
+    const sum = fill.reduce((a, f) => a + f.share, 0);
+    const id2 = setTimeout(() => alive && setLit(true), reduce ? 0 : START + fillTime(sum) + 150);
+    return () => { alive = false; clearTimeout(id); clearTimeout(id2); };
   }, []);
 
   if (Platform.OS !== 'web') {
@@ -49,11 +69,11 @@ export default function Bonsai({ fill, width, instant, reduce }: Props) {
   const url = `url(${mask ?? './tree.png'})`;
   const total = fill.reduce((a, f) => a + f.share, 0);
   const label = total >= 0.999 ? 'Bonsái lleno' : `Bonsái lleno hasta ${total < 0.05 ? 'casi nada' : 'una parte'}`;
-  return React.createElement(
+  const tree = React.createElement(
     'div',
     {
       role: 'img',
-      'aria-label': label,
+      'aria-label': gold ? `${label}, con borde dorado` : label,
       'data-bonsai': '1',
       style: {
         width, height, position: 'relative', background: C.elevado,
@@ -79,4 +99,9 @@ export default function Bonsai({ fill, width, instant, reduce }: Props) {
       });
     }),
   );
+  if (!gold) return tree;
+  return React.createElement('div', {
+    className: lit ? `tgold${reduce ? ' still' : ''}` : undefined,
+    style: { width, height, transition: 'filter 600ms ease', filter: lit ? undefined : 'none' },
+  }, tree);
 }
