@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { Image, Platform, ScrollView, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useStore } from '../store';
 import { useNav } from '../nav';
-import { Card, Grad, Group, Row, Sheet, T } from '../ui';
+import { Btn, Card, Grad, Group, Row, Sheet, T } from '../ui';
 import { C, F } from '../theme';
 import { Enter, Press } from '../motion';
 import { monthKey, shortDate, today } from '../dates';
-import { VERSION } from '../web';
+import { pickAvatar, VERSION } from '../web';
 import { InstallInfo, useInstall } from './Instalar';
 import { useSync } from '../cloud';
 import { syncText } from './Cuenta';
@@ -24,6 +24,15 @@ export default function Perfil() {
   const nav = useNav();
   const install = useInstall();
   const [showInstall, setShowInstall] = useState(false);
+  const [photoSheet, setPhotoSheet] = useState(false);
+  const { set } = useStore();
+  const changePhoto = async () => {
+    setPhotoSheet(false);
+    const img = await pickAvatar();
+    if (!img) return;
+    set((p) => ({ ...p, avatar: img }));
+    nav.toast('Foto puesta. Te queda bien.');
+  };
   const sync = useSync();
   const t = today();
   const thisMonth = s.marks.filter((m) => monthKey(m.date) === monthKey(t)).length;
@@ -43,10 +52,26 @@ export default function Perfil() {
 
       <Enter delay={30}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <View style={{ width: 64, height: 64, borderRadius: 999, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-            <Grad color={firstColor} w={64} h={64} r={32} style={{ position: 'absolute' }} />
-            <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 28, color: C.negro }}>{initial}</T>
-          </View>
+          <Press onPress={() => (Platform.OS === 'web' ? setPhotoSheet(true) : undefined)} accessibilityRole="button" accessibilityLabel="Foto de perfil" scaleTo={0.92}>
+            <View style={{ width: 76, height: 76, borderRadius: 999, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+              {s.avatar ? (
+                <Image source={{ uri: s.avatar }} style={{ width: 76, height: 76 }} accessibilityLabel="Tu foto" />
+              ) : (
+                <>
+                  <Grad color={firstColor} w={76} h={76} r={38} style={{ position: 'absolute' }} />
+                  <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 32, color: C.negro }}>{initial}</T>
+                </>
+              )}
+            </View>
+            {Platform.OS === 'web' ? (
+              <View style={{ position: 'absolute', right: -2, bottom: -2, width: 28, height: 28, borderRadius: 999, backgroundColor: C.hueso, borderWidth: 3, borderColor: C.negro, alignItems: 'center', justifyContent: 'center' }}>
+                <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
+                  <Path d="M4 8h3l2-3h6l2 3h3v11H4z" stroke={C.negro} strokeWidth={2.2} strokeLinejoin="round" />
+                  <Circle cx={12} cy={13} r={3.5} stroke={C.negro} strokeWidth={2.2} />
+                </Svg>
+              </View>
+            ) : null}
+          </Press>
           <View style={{ flex: 1 }}>
             {s.name ? <T v="accent" style={{ fontSize: 30 }}>{s.name}</T> : <T v="h2">Sin nombre</T>}
             <T v="small">{first ? `En Tesela desde el ${shortDate(first)}` : 'Recién llegado'}</T>
@@ -86,6 +111,12 @@ export default function Perfil() {
       </Enter>
 
       <T v="small" style={{ textAlign: 'center', marginTop: 6 }}>Tesela · {VERSION}</T>
+      <Sheet visible={photoSheet} onClose={() => setPhotoSheet(false)}>
+        <T v="h2">Foto de perfil</T>
+        <T v="sec">Se recorta cuadrada y se guarda pequeña, con tus datos.</T>
+        <Btn title={s.avatar ? 'Cambiar foto' : 'Elegir foto'} onPress={changePhoto} />
+        {s.avatar ? <Btn title="Quitar foto" kind="ghost" onPress={() => { setPhotoSheet(false); set((p) => ({ ...p, avatar: undefined })); }} /> : null}
+      </Sheet>
       <Sheet visible={showInstall} onClose={() => setShowInstall(false)}>
         <InstallInfo onDone={() => setShowInstall(false)} />
       </Sheet>

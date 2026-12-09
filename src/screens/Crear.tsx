@@ -17,8 +17,8 @@ const parseDate = (txt: string) => {
   return iso(d);
 };
 
-export default function Crear({ open, initial, onClose }: { open: boolean; initial: Kind; onClose: () => void }) {
-  const { s, addHabit, addGoal } = useStore();
+export default function Crear({ open, initial, editId, onClose }: { open: boolean; initial: Kind; editId?: string; onClose: () => void }) {
+  const { s, addHabit, addGoal, updateHabit, updateGoal } = useStore();
   const nav = useNav();
   const [kind, setKind] = useState<Kind>(initial);
   const [name, setName] = useState('');
@@ -35,39 +35,61 @@ export default function Crear({ open, initial, onClose }: { open: boolean; initi
     if (!open) return;
     setKind(initial); setName(''); setUnit(''); setTarget(''); setDate(''); setErr('');
     setDaily(true); setTimes(3); setPeriod('month');
+    // Editar: se rellena con lo que ya hay
+    const h = editId && initial === 'habit' ? s.habits.find((x) => x.id === editId) : undefined;
+    const g = editId && initial === 'goal' ? s.goals.find((x) => x.id === editId) : undefined;
+    if (h) {
+      setName(h.name); setColor(h.color); setUnit(h.unit ?? '');
+      if (h.freq.kind === 'weekly') { setDaily(false); setTimes(h.freq.times); }
+      return;
+    }
+    if (g) {
+      setName(g.name); setColor(g.color); setUnit(g.unit ?? ''); setPeriod(g.period);
+      setTarget(g.target ? String(g.target).replace('.', ',') : '');
+      setDate(g.deadline ? g.deadline.split('-').reverse().join('/') : '');
+      return;
+    }
     const used = new Set([...s.habits, ...s.goals].map((x) => x.color));
     setColor(COLOR_KEYS.find((k) => !used.has(k)) ?? 'ambar');
-  }, [open, initial]);
+  }, [open, initial, editId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const editing = !!editId;
+  const original = editing ? (initial === 'goal' ? s.goals.find((x) => x.id === editId) : undefined) : undefined;
 
   const save = () => {
     if (!name.trim()) return setErr('Ponle un nombre.');
     if (kind === 'habit') {
-      addHabit({ name: name.trim(), color, freq: daily ? { kind: 'daily' } : { kind: 'weekly', times }, unit: unit.trim() || undefined });
-      nav.toast(`${name.trim()}: creado. El primero cuenta igual que los demás.`);
+      const data = { name: name.trim(), color, freq: daily ? { kind: 'daily' as const } : { kind: 'weekly' as const, times }, unit: unit.trim() || undefined };
+      if (editing) { updateHabit(editId!, data); nav.toast('Cambios guardados.'); }
+      else { addHabit(data); nav.toast(`${name.trim()}: creado. El primero cuenta igual que los demás.`); }
     } else {
       const n = parseFloat(target.replace(',', '.'));
       if (period !== 'deadline' && !(n > 0)) return setErr('Pon una meta con número, por ejemplo 3.');
       let deadline: string | undefined;
       if (period === 'deadline') {
         const d = parseDate(date);
-        if (!d || d <= today()) return setErr('Escribe una fecha futura, por ejemplo 13/03/2027.');
+        const same = original?.deadline && d === original.deadline; // al editar, se puede dejar la fecha que ya tenía
+        if (!d || (d <= today() && !same)) return setErr('Escribe una fecha futura, por ejemplo 13/03/2027.');
         deadline = d;
       }
-      addGoal({ name: name.trim(), color, period, target: n > 0 ? n : undefined, unit: unit.trim() || undefined, deadline });
-      nav.toast(`${name.trim()}: objetivo creado.`);
+      const data = { name: name.trim(), color, period, target: n > 0 ? n : undefined, unit: unit.trim() || undefined, deadline };
+      if (editing) { updateGoal(editId!, data); nav.toast('Cambios guardados.'); }
+      else { addGoal(data); nav.toast(`${name.trim()}: objetivo creado.`); }
     }
     onClose();
   };
 
   return (
     <Sheet visible={open} onClose={onClose}>
-      <T v="h2" style={{ fontSize: 24 }}>Crear</T>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip label="Hábito" active={kind === 'habit'} onPress={() => setKind('habit')} />
-        <Chip label="Objetivo" active={kind === 'goal'} onPress={() => setKind('goal')} />
-      </View>
+      <T v="h2" style={{ fontSize: 24 }}>{editing ? (kind === 'habit' ? 'Editar hábito' : 'Editar objetivo') : 'Crear'}</T>
+      {!editing ? (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Chip label="Hábito" active={kind === 'habit'} onPress={() => setKind('habit')} />
+          <Chip label="Objetivo" active={kind === 'goal'} onPress={() => setKind('goal')} />
+        </View>
+      ) : null}
       <Field label="Nombre" value={name} onChangeText={(v) => { setName(v); setErr(''); }}
-        placeholder={kind === 'habit' ? 'Gym, Leer, Running…' : 'Leer 3 libros, Hyrox…'} autoFocus />
+        placeholder={kind === 'habit' ? 'Gym, Leer, Running…' : 'Leer 3 libros, Hyrox…'} autoFocus={!editing} />
 
       <View style={{ gap: 8 }}>
         <T v="small">Color</T>
@@ -125,7 +147,8 @@ export default function Crear({ open, initial, onClose }: { open: boolean; initi
       )}
 
       {err ? <T v="small" style={{ color: C.error }}>{err}</T> : null}
-      <Btn title="Crear" onPress={save} style={{ marginTop: 4 }} />
+      {editing && kind === 'habit' ? <T v="small">Tus marcas se quedan como están; los cambios cuentan desde hoy.</T> : null}
+      <Btn title={editing ? 'Guardar cambios' : 'Crear'} onPress={save} style={{ marginTop: 4 }} />
     </Sheet>
   );
 }

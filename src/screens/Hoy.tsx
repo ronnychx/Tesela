@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Image, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Path, Circle as SvgCircle, Stop } from 'react-native-svg';
 import { useStore } from '../store';
 import { useNav } from '../nav';
 import { Avatars, Bar, Card, CheckCircle, Dot, Segments, T } from '../ui';
@@ -8,19 +9,20 @@ import { weekLabels, greeting, longDate, shortDate, today, weekDays } from '../d
 import { daysLeft, freqLabel, goalPeriodLabel, goalProgress, markOn, timeElapsedPct, totalMarks, weekCount, weeklyTarget } from '../stats';
 import { Habit } from '../types';
 import MarkSheet from './MarkSheet';
-import { Enter, Press, tick } from '../motion';
+import { Enter, ND, Press, tick, useMotion } from '../motion';
+import PriorityCard from './Prioridad';
+import { PALETTE } from '../theme';
 
 export default function Hoy() {
-  const { s, toggleMark, setPriority, togglePriority } = useStore();
+  const { s, toggleMark } = useStore();
   const nav = useNav();
   const t = today();
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
   const [sheet, setSheet] = useState<Habit | null>(null);
 
   const prio = s.priorities.find((p) => p.date === t);
   const habits = s.habits.filter((h) => !h.archived);
   const goals = s.goals.filter((g) => !g.archived);
+  const empty = habits.length === 0 && goals.length === 0;
   const doneToday = habits.filter((h) => markOn(s.marks, h.id, t)).length;
   const days = weekDays(t);
   const activeDay = (d: string) => s.marks.some((m) => m.date === d);
@@ -49,43 +51,26 @@ export default function Hoy() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 52, paddingBottom: 120 }}>
-        <T v="sec">{longDate(t)}</T>
-        <T v="h1" style={{ marginTop: 6, marginBottom: 16 }}>
-          {greeting()}{s.name ? ', ' : '.'}
-          {s.name ? <T v="accent">{s.name}.</T> : null}
-        </T>
-
-        {/* Prioridad del día */}
-        <View style={{ backgroundColor: C.crema, borderRadius: 18, paddingVertical: 12, paddingLeft: 16, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 18 }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <T v="label" style={{ color: C.cremaTexto }}>Prioridad de hoy</T>
-            {editing || !prio ? (
-              <TextInput
-                value={editing ? draft : ''}
-                onFocus={() => { if (!editing) { setDraft(prio?.text ?? ''); setEditing(true); } }}
-                onChangeText={setDraft}
-                onSubmitEditing={() => { setPriority(draft); setEditing(false); }}
-                onBlur={() => { if (editing) { setPriority(draft); setEditing(false); } }}
-                placeholder="Escribe lo único que importa hoy"
-                placeholderTextColor="#6e6850"
-                returnKeyType="done"
-                accessibilityLabel="Prioridad de hoy"
-                style={{ fontFamily: F.display, fontWeight: '700', fontSize: 17, color: C.negro, paddingVertical: 4, marginTop: 2 }}
-              />
-            ) : (
-              <Pressable onPress={() => { setDraft(prio.text); setEditing(true); }} accessibilityLabel="Editar prioridad">
-                <T style={{ fontFamily: F.display, fontWeight: '700', fontSize: 18, lineHeight: 23, letterSpacing: -0.3, color: C.negro, marginTop: 3, textDecorationLine: prio.done ? 'line-through' : 'none', opacity: prio.done ? 0.55 : 1 }}>
-                  {prio.text}
-                </T>
-              </Pressable>
-            )}
-          </View>
-          {prio && !editing ? (
-            <CheckCircle color="negro" dark done={prio.done} label={prio.done ? 'Desmarcar prioridad' : 'Marcar prioridad como hecha'}
-              onPress={() => { togglePriority(); if (!prio.done) nav.toast('Lo importante, hecho.'); }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
+          <T v="sec">{longDate(t)}</T>
+          {s.avatar ? (
+            <Press onPress={() => nav.setTab('perfil')} accessibilityRole="button" accessibilityLabel="Ir a tu perfil" scaleTo={0.9}>
+              <Image source={{ uri: s.avatar }} style={{ width: 36, height: 36, borderRadius: 36 }} />
+            </Press>
           ) : null}
         </View>
+        {empty ? (
+          <EmptyHero name={s.name} onCreate={(k) => nav.openCreate(k)} />
+        ) : (
+          <T v="h1" style={{ marginTop: 6, marginBottom: 16 }}>
+            {greeting()}{s.name ? ', ' : '.'}
+            {s.name ? <T v="accent">{s.name}.</T> : null}
+          </T>
+        )}
 
+        <PriorityCard />
+
+        {empty ? null : (<>
         {/* Semana */}
         <View style={{ flexDirection: 'row', gap: 4, marginBottom: 20 }}>
           {days.map((d, i) => {
@@ -173,8 +158,69 @@ export default function Hoy() {
             })}
           </View>
         )}
+        </>)}
       </ScrollView>
       <MarkSheet habit={sheet} onClose={() => setSheet(null)} />
+    </View>
+  );
+}
+
+// ——— Primera vez: «Qué tal, nombre. ¿Empezamos?» con un + que respira ———
+function EmptyHero({ name, onCreate }: { name: string; onCreate: (k: 'habit' | 'goal') => void }) {
+  const { height, width } = useWindowDimensions();
+  const big = width < 370 ? 36 : 44; // móviles pequeños
+  const { reduce } = useMotion();
+  const pulse = useRef(new Animated.Value(0)).current;
+  const spin = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduce) return;
+    const a = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 1900, easing: Easing.out(Easing.quad), useNativeDriver: ND }));
+    const b = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 7000, easing: Easing.linear, useNativeDriver: ND }));
+    a.start(); b.start();
+    return () => { a.stop(); b.stop(); };
+  }, [reduce]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ring = (delay: number) => ({
+    opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55 - delay, 0] }),
+    transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1 + delay, 1.9 + delay] }) }],
+  });
+  return (
+    <View style={{ minHeight: Math.max(380, height * 0.56), justifyContent: 'center', paddingVertical: 24 }}>
+      <Enter delay={60}>
+        <T v="h1" style={{ fontSize: big, lineHeight: big + 2 }}>Qué tal{name ? ',' : ''}</T>
+        {name ? <T v="accent" style={{ fontSize: big, lineHeight: big + 6 }}>{name}.</T> : null}
+        <T v="h1" style={{ fontSize: big, lineHeight: big + 4, marginTop: 2 }}>¿Empezamos?</T>
+        <T v="sec" style={{ marginTop: 12, fontSize: 16, lineHeight: 23, maxWidth: 340 }}>
+          Un hábito que quieras construir o un objetivo con número. Con uno basta para empezar.
+        </T>
+      </Enter>
+      <Enter delay={220} dy={16} style={{ alignItems: 'center', marginTop: 36 }}>
+        <View style={{ width: 128, height: 128, alignItems: 'center', justifyContent: 'center' }}>
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: 96, height: 96, borderRadius: 96, borderWidth: 2, borderColor: PALETTE.ambar.a }, ring(0)]} />
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: 96, height: 96, borderRadius: 96, borderWidth: 2, borderColor: PALETTE.fucsia.a }, ring(0.25)]} />
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', width: 104, height: 104, transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
+            <Svg width={104} height={104}>
+              <Defs>
+                <LinearGradient id="heroRing" x1="0" y1="0" x2="1" y2="1">
+                  <Stop offset="0" stopColor={PALETTE.ambar.a} />
+                  <Stop offset="0.35" stopColor={PALETTE.fucsia.a} />
+                  <Stop offset="0.7" stopColor={PALETTE.azul.a} />
+                  <Stop offset="1" stopColor={PALETTE.lima.a} />
+                </LinearGradient>
+              </Defs>
+              <SvgCircle cx={52} cy={52} r={49} stroke="url(#heroRing)" strokeWidth={4} fill="none" />
+            </Svg>
+          </Animated.View>
+          <Press onPress={() => onCreate('habit')} accessibilityRole="button" accessibilityLabel="Crear tu primer hábito u objetivo" scaleTo={0.88}
+            style={{ width: 88, height: 88, borderRadius: 88, backgroundColor: '#f4f2ec', alignItems: 'center', justifyContent: 'center' }}>
+            <Svg width={34} height={34} viewBox="0 0 24 24"><Path d="M12 5v14M5 12h14" stroke="#0a0a0a" strokeWidth={2.4} strokeLinecap="round" /></Svg>
+          </Press>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 18, marginTop: 14 }}>
+          <Pressable onPress={() => onCreate('habit')} accessibilityRole="button" accessibilityLabel="Crear hábito"><T v="name" style={{ color: '#8f8f8f' }}>Un hábito</T></Pressable>
+          <T v="name" style={{ color: '#3a3a3a' }}>·</T>
+          <Pressable onPress={() => onCreate('goal')} accessibilityRole="button" accessibilityLabel="Crear objetivo"><T v="name" style={{ color: '#8f8f8f' }}>Un objetivo</T></Pressable>
+        </View>
+      </Enter>
     </View>
   );
 }

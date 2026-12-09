@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 const w: any = typeof window !== 'undefined' ? window : null;
 const isWeb = Platform.OS === 'web' && !!w;
 
-export const VERSION = 'beta 0.3';
+export const VERSION = 'beta 0.4';
 
 // ¿Está abierta como app instalada (pantalla de inicio)?
 export const isStandalone = () =>
@@ -88,6 +88,34 @@ export const pickTextFile = (): Promise<string | null> => new Promise((resolve) 
     const f = i.files?.[0];
     if (!f) return resolve(null);
     f.text().then(resolve, () => resolve(null));
+  };
+  i.click();
+});
+
+// Foto de perfil: elige una imagen, la recorta cuadrada y la reduce (≈30 KB) para guardarla con los datos.
+export const pickAvatar = (size = 320): Promise<string | null> => new Promise((resolve) => {
+  if (!isWeb) return resolve(null);
+  const i = w.document.createElement('input');
+  i.type = 'file';
+  i.accept = 'image/*';
+  i.onchange = () => {
+    const f = i.files?.[0];
+    if (!f) return resolve(null);
+    const url = w.URL.createObjectURL(f);
+    const img = new w.Image();
+    img.onload = () => {
+      try {
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        const c = w.document.createElement('canvas');
+        c.width = size; c.height = size;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+        resolve(c.toDataURL('image/jpeg', 0.82));
+      } catch { resolve(null); } finally { w.URL.revokeObjectURL(url); }
+    };
+    img.onerror = () => { w.URL.revokeObjectURL(url); resolve(null); };
+    img.src = url;
   };
   i.click();
 });

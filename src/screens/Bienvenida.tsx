@@ -62,7 +62,7 @@ export default function Bienvenida() {
 
   const go = (n: number) => { setDir(n > step ? 1 : -1); setStep(n); };
   const finish = (after?: () => void) => {
-    set((p) => ({ ...p, name: name.trim(), focus: focus || undefined, obstacle: obstacle || undefined, onboarded: true, seenVersion: VERSION }));
+    set((p) => ({ ...p, name: name.trim(), focus: focus || undefined, obstacle: obstacle || undefined, onboarded: true, seenVersion: VERSION, betaPending: true }));
     after?.();
   };
   const restore = async () => {

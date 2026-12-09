@@ -64,6 +64,8 @@ with sync_playwright() as p:
     A.get_by_label("Ponerme en forma").click(); A.wait_for_timeout(600)
     A.get_by_label("Me olvido").click(); A.wait_for_timeout(600)
     A.get_by_label("Empezar con Gym").click(); A.wait_for_timeout(800)
+    A.wait_for_timeout(500)
+    if A.get_by_text("De momento, esto es una beta.").count(): A.get_by_label("Ahora no").click(); A.wait_for_timeout(500)
     A.get_by_label("Marcar Gym").click(); A.wait_for_timeout(600)
     log("A antes de entrar, llamadas a Supabase:", len([c for c in calls if "rest" in c]))
     A.get_by_role("tab", name="Perfil").click(); A.wait_for_timeout(500)

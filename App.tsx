@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
 import { StoreProvider, useStore } from './src/store';
@@ -18,6 +18,8 @@ import Splash from './src/screens/Splash';
 import Cuenta from './src/screens/Cuenta';
 import NovedadesSheet from './src/screens/Novedades';
 import { EASE_OUT, Enter, Press, useMotion } from './src/motion';
+import { useSync } from './src/cloud';
+import { Btn, Sheet, T } from './src/ui';
 import { applyUpdate, isUpdateReady, onUpdateReady, registerSW, VERSION } from './src/web';
 
 registerSW();
@@ -41,9 +43,11 @@ function Shell() {
   useEffect(() => onUpdateReady(() => setUpdate(true)), []);
   const { reduce, nd } = useMotion();
   const [splash, setSplash] = useState(true);
+  const { width } = useWindowDimensions();
+  const wide = width >= 900; // ordenador o tablet en horizontal: barra lateral
   const [tab, setTab] = useState<Tab>('hoy');
   const [stack, setStack] = useState<Route[]>([]);
-  const [create, setCreate] = useState<{ open: boolean; kind: 'habit' | 'goal' }>({ open: false, kind: 'habit' });
+  const [create, setCreate] = useState<{ open: boolean; kind: 'habit' | 'goal'; editId?: string }>({ open: false, kind: 'habit' });
   const [msg, setMsg] = useState('');
   const fade = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -65,6 +69,7 @@ function Shell() {
     push: (r: Route) => setStack((s) => [...s, r]),
     back: () => setStack((s) => s.slice(0, -1)),
     openCreate: (kind: 'habit' | 'goal' = 'habit') => setCreate({ open: true, kind }),
+    openEdit: (kind: 'habit' | 'goal', id: string) => setCreate({ open: true, kind, editId: id }),
     toast,
   };
 
@@ -83,10 +88,15 @@ function Shell() {
   const key = top ? `${top.name}:${'id' in top ? top.id : ''}` : `tab:${tab}`;
   const onboarding = ready && !s.onboarded && !top;
   const showNews = ready && s.onboarded && !splash && s.seenVersion !== VERSION && !s.demo;
+  const sync = useSync();
+  const showBeta = ready && s.onboarded && !splash && !!s.betaPending && !sync.userId && !create.open && !top;
+  useEffect(() => { if (s.betaPending && sync.userId) set((p) => ({ ...p, betaPending: false })); }, [sync.userId, s.betaPending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <NavCtx.Provider value={nav}>
       <View style={st.root}>
+        <View style={[st.frame, { maxWidth: wide && !onboarding ? 940 : width >= 600 ? 600 : 480 }]}>
+        {wide && ready && !onboarding && !splash ? <SideRail tab={tab} onTab={nav.setTab} onCreate={() => nav.openCreate('habit')} /> : null}
         <View style={st.app}>
           {onboarding ? (
             <Enter key="bienvenida" dy={0} duration={400} style={{ flex: 1 }}><Bienvenida /></Enter>
@@ -95,7 +105,7 @@ function Shell() {
               {screen}
             </Enter>
           ) : null}
-          {!top && ready && !onboarding && (
+          {!top && ready && !onboarding && !wide && (
             <View style={st.tabbar} accessibilityRole="tablist">
               {(['hoy', 'habitos'] as Tab[]).map((t) => <TabBtn key={t} t={t} active={tab === t} onPress={() => nav.setTab(t)} />)}
               <Press onPress={() => nav.openCreate('habit')} accessibilityRole="button" accessibilityLabel="Crear hábito u objetivo" scaleTo={0.86} style={st.plus}>
@@ -104,13 +114,23 @@ function Shell() {
               {(['recaps', 'perfil'] as Tab[]).map((t) => <TabBtn key={t} t={t} active={tab === t} onPress={() => nav.setTab(t)} />)}
             </View>
           )}
-          <Animated.View pointerEvents="none" style={[st.toast, { opacity: fade.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 18, 0] }) }, { scale: fade.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 1 : 0.96, 1] }) }] }]}>
+          <Animated.View pointerEvents="none" style={[st.toast, wide && { bottom: 28, left: '50%' as any, right: 'auto' as any, width: 420, marginLeft: -210 }, { opacity: fade.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 18, 0] }) }, { scale: fade.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 1 : 0.96, 1] }) }] }]}>
             <Text style={st.toastText}>{msg}</Text>
           </Animated.View>
-          <Crear open={create.open} initial={create.kind} onClose={() => setCreate((c) => ({ ...c, open: false }))} />
+          <Crear open={create.open} initial={create.kind} editId={create.editId} onClose={() => setCreate((c) => ({ ...c, open: false }))} />
           {update && !splash ? <UpdateBanner /> : null}
+          <Sheet visible={showBeta} onClose={() => set((p) => ({ ...p, betaPending: false }))}>
+            <T v="label" style={{ color: C.crema }}>Beta</T>
+            <T v="h2" style={{ fontSize: 26, lineHeight: 30 }}>De momento, esto es una beta.</T>
+            <T v="sec" style={{ fontSize: 16, lineHeight: 23 }}>
+              Ahora tus datos viven solo en este móvil. Conecta tu cuenta y no te pierdas nada: se guardan en la nube y los tienes en cualquier dispositivo.
+            </T>
+            <Btn title="Conectar mi cuenta" onPress={() => { set((p) => ({ ...p, betaPending: false })); nav.push({ name: 'cuenta' }); }} style={{ marginTop: 6 }} />
+            <Btn title="Ahora no" kind="ghost" onPress={() => set((p) => ({ ...p, betaPending: false }))} />
+          </Sheet>
           <NovedadesSheet solo visible={showNews} onClose={() => set((p) => ({ ...p, seenVersion: VERSION }))} />
           {splash ? <Splash ready={ready} onDone={() => setSplash(false)} /> : null}
+        </View>
         </View>
       </View>
     </NavCtx.Provider>
@@ -129,6 +149,33 @@ function UpdateBanner() {
         <Text style={{ color: C.hueso, fontFamily: F.texto, fontWeight: '500', fontSize: 14 }}>Actualizar</Text>
       </Press>
     </Animated.View>
+  );
+}
+
+// Pantallas anchas: navegación en una barra lateral en vez de abajo.
+function SideRail({ tab, onTab, onCreate }: { tab: Tab; onTab: (t: Tab) => void; onCreate: () => void }) {
+  return (
+    <View style={st.rail} accessibilityRole="tablist">
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, marginBottom: 28 }}>
+        <Image source={{ uri: './tree.png' }} style={{ width: 34, height: 28 }} resizeMode="contain" />
+        <Text style={{ fontFamily: F.display, fontWeight: '800', fontSize: 22, letterSpacing: -0.8, color: C.hueso }}>Tesela</Text>
+      </View>
+      {(['hoy', 'habitos', 'recaps', 'perfil'] as Tab[]).map((t) => {
+        const active = tab === t;
+        return (
+          <Press key={t} onPress={() => onTab(t)} accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={LABEL[t]} scaleTo={0.97}
+            style={[st.railItem, active && { backgroundColor: C.elevado }]}>
+            {icon(t, active ? C.hueso : C.texto2)}
+            <Text style={{ color: active ? C.hueso : C.texto2, fontFamily: F.texto, fontWeight: '500', fontSize: 15 }}>{LABEL[t]}</Text>
+          </Press>
+        );
+      })}
+      <Press onPress={onCreate} accessibilityRole="button" accessibilityLabel="Crear hábito u objetivo" scaleTo={0.96} style={st.railCreate}>
+        <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M12 5v14M5 12h14" stroke={C.negro} strokeWidth={2.6} strokeLinecap="round" /></Svg>
+        <Text style={{ color: C.negro, fontFamily: F.texto, fontWeight: '500', fontSize: 15 }}>Crear</Text>
+      </Press>
+      <Text style={{ marginTop: 'auto' as any, paddingHorizontal: 12, color: C.apagado, fontFamily: F.texto, fontSize: 12 }}>Tesela {VERSION}</Text>
+    </View>
   );
 }
 
@@ -162,7 +209,11 @@ export default function App() {
 
 const st = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.negro, alignItems: 'center', overflow: 'hidden' },
-  app: { flex: 1, width: '100%', maxWidth: 480, backgroundColor: C.negro, overflow: 'hidden', ...(Platform.OS === 'web' ? { height: '100%' as any } : {}) },
+  frame: { flex: 1, width: '100%', flexDirection: 'row', ...(Platform.OS === 'web' ? { height: '100%' as any } : {}) },
+  app: { flex: 1, minWidth: 0, backgroundColor: C.negro, overflow: 'hidden', ...(Platform.OS === 'web' ? { height: '100%' as any } : {}) },
+  rail: { width: 220, paddingTop: 36, paddingBottom: 24, paddingHorizontal: 12, borderRightWidth: 1, borderRightColor: C.elevado, gap: 4 },
+  railItem: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 46, paddingHorizontal: 12, borderRadius: 12 },
+  railCreate: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46, borderRadius: 999, backgroundColor: C.hueso, marginTop: 18 },
   tabbar: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 84, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.elevado, backgroundColor: C.negro, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-start' },
   tab: { width: 64, alignItems: 'center', paddingVertical: 2 },
   tabDot: { width: 4, height: 4, borderRadius: 4, backgroundColor: C.hueso, marginTop: 4 },

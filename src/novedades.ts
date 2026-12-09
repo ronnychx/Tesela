@@ -2,6 +2,18 @@
 // Al publicar una versión: sube VERSION en web.ts y añade su entrada arriba del todo.
 export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
   {
+    v: 'beta 0.4',
+    fecha: '9 dic 2026',
+    items: [
+      'La prioridad del día ahora es dorada: al tocarla se abre en grande para escribirla, y completarla tiene celebración.',
+      'Puedes editar tus hábitos y objetivos desde su detalle.',
+      'Foto de perfil: toca tu inicial en Perfil.',
+      'Si aún no tienes nada creado, Hoy te recibe con un «¿Empezamos?».',
+      'Se ve bien en móviles pequeños, tablets y ordenador, con barra lateral en pantallas grandes.',
+      '«Comparte tu progreso» para sacar la imagen de tu recap.',
+    ],
+  },
+  {
     v: 'beta 0.3',
     fecha: '9 dic 2026',
     items: [

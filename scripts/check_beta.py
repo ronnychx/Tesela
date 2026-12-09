@@ -19,6 +19,8 @@ with sync_playwright() as p:
     pg.get_by_label("Me olvido").click(); pg.wait_for_timeout(700)
     pg.screenshot(path=f"{out}/06-primer-habito.png")
     pg.get_by_label("Empezar con Gym").click(); pg.wait_for_timeout(900)
+    pg.wait_for_timeout(500)
+    if pg.get_by_text("De momento, esto es una beta.").count(): pg.get_by_label("Ahora no").click(); pg.wait_for_timeout(500)
     pg.screenshot(path=f"{out}/07-hoy.png")
     log("saludo con nombre:", pg.get_by_text("Ronny.").count()>0, "| Gym en Hoy:", pg.get_by_label("Marcar Gym").count()==1)
     pg.get_by_label("Marcar Gym").click(); pg.wait_for_timeout(140); pg.screenshot(path=f"{out}/08-check-anim.png")

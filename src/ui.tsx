@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Animated, Easing, Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextProps, TextStyle, View, ViewStyle,
+  Animated, Easing, Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextProps, TextStyle, useWindowDimensions, View, ViewStyle,
 } from 'react-native';
 import { EASE_OUT, Press, useMotion } from './motion';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop, Circle } from 'react-native-svg';
@@ -145,13 +145,13 @@ export const Avatars = ({ names, size = 22 }: { names: string[]; size?: number }
   </View>
 );
 
-export function Btn({ title, onPress, kind = 'primary', style, disabled }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean }) {
+export function Btn({ title, onPress, kind = 'primary', style, disabled, small }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean; small?: boolean }) {
   const bg = kind === 'primary' ? C.hueso : 'transparent';
   const fg = kind === 'primary' ? C.negro : kind === 'ghost' ? C.texto2 : kind === 'danger' ? C.error : C.hueso;
   return (
     <Press onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} wrapStyle={style}
-      style={[s.btn, { backgroundColor: bg, opacity: disabled ? 0.4 : 1 }, kind === 'secondary' && { borderWidth: 1, borderColor: '#3a3a3a' }]}>
-      <Text style={{ color: fg, fontFamily: F.texto, fontWeight: '500', fontSize: 16 }}>{title}</Text>
+      style={[s.btn, small && { height: 38, paddingHorizontal: 16 }, { backgroundColor: bg, opacity: disabled ? 0.4 : 1 }, kind === 'secondary' && { borderWidth: 1, borderColor: '#3a3a3a' }]}>
+      <Text style={{ color: fg, fontFamily: F.texto, fontWeight: '500', fontSize: small ? 14 : 16 }}>{title}</Text>
     </Press>
   );
 }
@@ -190,18 +190,32 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
   if (!mounted) return null;
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose}>
+      <SheetBody a={a} onClose={onClose}>{children}</SheetBody>
+    </Modal>
+  );
+}
+
+// En móvil sale desde abajo; en pantallas anchas es un diálogo centrado.
+function SheetBody({ a, onClose, children }: { a: Animated.Value; onClose: () => void; children: React.ReactNode }) {
+  const { width } = useWindowDimensions();
+  const dialog = width >= 700;
+  return (
+    <>
       <Animated.View style={[s.backdrop, { opacity: a.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }) }]}>
         <Pressable style={s.fill} onPress={onClose} accessibilityLabel="Cerrar" />
       </Animated.View>
-      <View style={s.sheetWrap} pointerEvents="box-none">
-        <Animated.View style={[s.sheet, { transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [640, 0] }) }] }]}>
-          <View style={s.handle} />
+      <View style={[s.sheetWrap, dialog && { justifyContent: 'center', padding: 24 }]} pointerEvents="box-none">
+        <Animated.View style={[s.sheet, dialog && { maxWidth: 520, borderRadius: 28, maxHeight: '90%' },
+          dialog
+            ? { opacity: a.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }
+            : { transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [640, 0] }) }] }]}>
+          {dialog ? <View style={{ height: 14 }} /> : <View style={s.handle} />}
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
             {children}
           </ScrollView>
         </Animated.View>
       </View>
-    </Modal>
+    </>
   );
 }
 

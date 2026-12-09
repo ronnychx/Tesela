@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Image, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Image, Modal, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useStore } from '../store';
 import { Btn, Chip, Dot, Glow, Grad, T } from '../ui';
 import { C, F, PALETTE } from '../theme';
@@ -16,6 +16,10 @@ export default function Recaps() {
   const [which, setWhich] = useState<'this' | 'prev'>('this');
   const [img, setImg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const { width: winW } = useWindowDimensions();
+  // En móviles estrechos la tarjeta se escala para caber; al exportar se pinta a tamaño real.
+  const sc = exporting ? 1 : Math.min(1, (Math.min(winW, 640) - 44) / W);
   const ref = useRef<any>(null);
 
   const key = which === 'this' ? monthKey(t) : prevMonth(monthKey(t));
@@ -37,7 +41,9 @@ export default function Recaps() {
   const exportImg = async () => {
     if (Platform.OS !== 'web' || !ref.current) return;
     setBusy(true);
+    setExporting(true);
     try {
+      await new Promise((r) => setTimeout(r, 80));
       const node = ref.current as unknown as HTMLElement;
       const url = await toPng(node, { pixelRatio: 1080 / W, cacheBust: true, backgroundColor: C.negro });
       setImg(url);
@@ -45,6 +51,7 @@ export default function Recaps() {
       setImg('error');
     } finally {
       setBusy(false);
+      setExporting(false);
     }
   };
 
@@ -77,7 +84,8 @@ export default function Recaps() {
           </View>
         ) : (
         <View style={{ alignItems: 'center' }}>
-          <View ref={ref} collapsable={false} style={{ width: W, height: H, backgroundColor: C.negro, borderRadius: 24, overflow: 'hidden', padding: 26, borderWidth: 1, borderColor: C.borde }}>
+          <View style={{ width: W * sc, height: H * sc }}>
+          <View ref={ref} collapsable={false} style={{ width: W, height: H, backgroundColor: C.negro, borderRadius: 24, overflow: 'hidden', padding: 26, borderWidth: 1, borderColor: C.borde, marginLeft: (W * sc - W) / 2, marginTop: (H * sc - H) / 2, transform: [{ scale: sc }] }}>
             {top && <Glow color={PALETTE[top.h.color].a} size={420} style={{ top: -170, right: -170 }} />}
             {second && <Glow color={PALETTE[second.h.color].a} size={380} style={{ bottom: -160, left: -170 }} />}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -93,7 +101,7 @@ export default function Recaps() {
                   <T v="small" style={{ marginTop: 4 }}>{totalDone} veces en {monthName(key)}</T>
                 </View>
                 <View style={{ marginTop: 24, gap: 14 }}>
-                  {rows.slice(0, 5).map(({ h, m }) => {
+                  {rows.slice(0, goals.length ? 4 : 5).map(({ h, m }) => {
                     const diff = m.done - m.prevDone;
                     return (
                       <View key={h.id} style={{ gap: 6 }}>
@@ -114,8 +122,8 @@ export default function Recaps() {
                   })}
                 </View>
                 {goals.length > 0 && (
-                  <View style={{ marginTop: 18, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                    {goals.slice(0, 3).map((g) => {
+                  <View style={{ marginTop: 16, flexDirection: 'row', flexWrap: 'nowrap', gap: 6, overflow: 'hidden' }}>
+                    {goals.slice(0, rows.length >= 4 ? 2 : 3).map((g) => {
                       const p = goalProgress(s.entries, g, refDate);
                       const ok = g.target ? p >= g.target : false;
                       return (
@@ -156,10 +164,11 @@ export default function Recaps() {
               <T v="small" style={{ fontSize: 12 }}>tesela.app</T>
             </View>
           </View>
+          </View>
         </View>
 
         )}
-        {habits.length > 0 && <Btn title={busy ? 'Generando…' : 'Crear imagen para stories'} onPress={exportImg} disabled={busy || Platform.OS !== 'web'} />}
+        {habits.length > 0 && <Btn title={busy ? 'Generando…' : 'Comparte tu progreso'} onPress={exportImg} disabled={busy || Platform.OS !== 'web'} />}
         <T v="small" style={{ textAlign: 'center' }}>El recap mensual completo llega el último día del mes; el de la semana, cada domingo.</T>
       </ScrollView>
 

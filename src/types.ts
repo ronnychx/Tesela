@@ -53,4 +53,6 @@ export type State = {
   obstacle?: string; // su mayor obstáculo (bienvenida)
   deleted?: string[]; // ids de hábitos y objetivos borrados (para que no reaparezcan al sincronizar)
   seenVersion?: string; // última versión cuyas novedades ha visto
+  avatar?: string; // foto de perfil (imagen pequeña en data URL)
+  betaPending?: boolean; // tiene pendiente ver el aviso de «esto es una beta» (solo usuarios nuevos)
 };

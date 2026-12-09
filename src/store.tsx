@@ -103,6 +103,8 @@ type Ctx = {
   togglePriority: () => void;
   addHabit: (h: Omit<Habit, 'id' | 'createdAt'>) => void;
   addGoal: (g: Omit<Goal, 'id' | 'createdAt'>) => void;
+  updateHabit: (id: string, patch: Partial<Omit<Habit, 'id' | 'createdAt'>>) => void;
+  updateGoal: (id: string, patch: Partial<Omit<Goal, 'id' | 'createdAt'>>) => void;
   addEntry: (goalId: string, amount: number) => void;
   remove: (kind: 'habit' | 'goal', id: string) => void;
   reset: (demo: boolean) => void;
@@ -179,6 +181,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         set((p) => ({ ...p, priorities: p.priorities.map((x) => (x.date === today() ? { ...x, done: !x.done } : x)) })),
       addHabit: (h) => set((p) => ({ ...p, habits: [...p.habits, { ...h, id: uid(), createdAt: today() }] })),
       addGoal: (g) => set((p) => ({ ...p, goals: [...p.goals, { ...g, id: uid(), createdAt: today() }] })),
+      updateHabit: (id, patch) => set((p) => ({ ...p, habits: p.habits.map((h) => (h.id === id ? { ...h, ...patch } : h)) })),
+      updateGoal: (id, patch) => set((p) => ({ ...p, goals: p.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)) })),
       addEntry: (goalId, amount) => set((p) => ({ ...p, entries: [...p.entries, { id: uid(), goalId, date: today(), amount }] })),
       remove: (kind, id) =>
         set((p) =>

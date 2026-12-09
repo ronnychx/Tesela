@@ -9,6 +9,7 @@ type Nav = {
   push: (r: Route) => void;
   back: () => void;
   openCreate: (kind?: 'habit' | 'goal') => void;
+  openEdit: (kind: 'habit' | 'goal', id: string) => void;
   toast: (msg: string) => void;
 };
 

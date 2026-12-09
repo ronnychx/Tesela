@@ -43,7 +43,10 @@ export default function HabitDetail({ id }: { id: string }) {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 44, paddingBottom: 130, gap: 12 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Pressable onPress={nav.back} accessibilityLabel="Volver" style={{ width: 44, height: 44, marginLeft: -10, alignItems: 'center', justifyContent: 'center' }}><BackIcon /></Pressable>
-          {h.shared ? <Btn title="Invitar" kind="secondary" onPress={() => setInvite(true)} style={{ height: 38 }} /> : null}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {h.shared ? <Btn title="Invitar" kind="secondary" onPress={() => setInvite(true)} small /> : null}
+            <Btn title="Editar" kind="secondary" onPress={() => nav.openEdit('habit', h.id)} small />
+          </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Dot color={h.color} size={12} />
