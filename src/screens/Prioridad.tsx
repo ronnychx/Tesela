@@ -246,6 +246,7 @@ function GoldBurst({ at, onDone }: { at: { x: number; y: number }; onDone: () =>
   const { width: W, height: H } = useWindowDimensions();
   const v = useRef(new Animated.Value(0)).current;
   const msg = useRef(new Animated.Value(0)).current;
+  const blur = useRef(new Animated.Value(0)).current;
   const tiles = useMemo(() => Array.from({ length: 40 }, (_, i) => {
     const ang = Math.random() * Math.PI * 2;
     const d = 110 + Math.random() * Math.max(W, H) * 0.42;
@@ -257,13 +258,17 @@ function GoldBurst({ at, onDone }: { at: { x: number; y: number }; onDone: () =>
   }), [W, H]);
 
   useEffect(() => {
+    // Orden: el fondo se desenfoca, aparece el texto, el texto se va y por último se va el desenfoque.
     Animated.parallel([
       Animated.timing(v, { toValue: 1, duration: 1700, easing: Easing.out(Easing.quad), useNativeDriver: ND }),
       Animated.sequence([
-        Animated.delay(180),
-        Animated.spring(msg, { toValue: 1, friction: 6, tension: 90, useNativeDriver: ND }),
-        Animated.delay(950),
-        Animated.timing(msg, { toValue: 2, duration: 380, easing: EASE_OUT, useNativeDriver: ND }),
+        Animated.parallel([
+          Animated.timing(blur, { toValue: 1, duration: 280, easing: EASE_OUT, useNativeDriver: ND }),
+          Animated.sequence([Animated.delay(160), Animated.spring(msg, { toValue: 1, friction: 6, tension: 90, useNativeDriver: ND })]),
+        ]),
+        Animated.delay(1000),
+        Animated.timing(msg, { toValue: 2, duration: 360, easing: EASE_OUT, useNativeDriver: ND }),
+        Animated.timing(blur, { toValue: 0, duration: 480, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }),
       ]),
     ]).start(onDone);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -272,7 +277,11 @@ function GoldBurst({ at, onDone }: { at: { x: number; y: number }; onDone: () =>
   return (
     <Modal visible transparent animationType="none">
       <Pressable style={StyleSheet.absoluteFill} onPress={onDone} accessibilityLabel="Cerrar celebración">
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: v.interpolate({ inputRange: [0, 0.1, 0.75, 1], outputRange: [0, 0.88, 0.88, 0] }) }]} />
+        {/* Fondo desenfocado para que el texto se lea */}
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, {
+          backgroundColor: 'rgba(5,5,5,0.55)', opacity: blur,
+          ...(Platform.OS === 'web' ? { backdropFilter: 'blur(18px) saturate(120%)', WebkitBackdropFilter: 'blur(18px) saturate(120%)' } as any : {}),
+        }]} />
         {/* Destello */}
         <Animated.View pointerEvents="none" style={{
           position: 'absolute', left: at.x - R / 2, top: at.y - R / 2, width: R, height: R,
