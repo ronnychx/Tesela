@@ -6,6 +6,7 @@ import { C, F, PALETTE } from '../theme';
 import { weekLabels, monthKey, monthName, prevMonth, shortDate, today, weekDays } from '../dates';
 import { markOn, weekCount, weeklyTarget } from '../stats';
 import { monthRecap } from '../recap';
+import { useMotion } from '../motion';
 import Bonsai from '../Bonsai';
 import { toPng } from 'html-to-image';
 
@@ -14,6 +15,7 @@ const GOLD = '#f6d065';
 
 export default function Recaps() {
   const { s } = useStore();
+  const { reduce } = useMotion();
   const t = today();
   const [mode, setMode] = useState<'month' | 'week'>('month');
   const [which, setWhich] = useState<'this' | 'prev'>('this');
@@ -96,7 +98,7 @@ export default function Recaps() {
             {mode === 'month' ? (
               <>
                 <View style={{ alignItems: 'center', marginTop: 16 }}>
-                  <Bonsai fill={rc.fill} width={132} />
+                  <Bonsai key={key} fill={rc.fill} width={132} instant={exporting} reduce={reduce} />
                 </View>
                 <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 30, lineHeight: 31, letterSpacing: -1.3, color: C.hueso, marginTop: 14 }}>
                   Tu bonsái{'\n'}de {monthName(key)}.

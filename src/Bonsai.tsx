@@ -20,18 +20,22 @@ const loadMask = async () => {
   return maskCache;
 };
 
-type Props = { fill: { habit: Habit; share: number }[]; width: number };
+type Props = { fill: { habit: Habit; share: number }[]; width: number; instant?: boolean; reduce?: boolean };
 
-export default function Bonsai({ fill, width }: Props) {
+const START = 380; // espera a que termine la entrada de la pantalla
+// Tarda entre 1,5 s (casi vacío) y 2,2 s (lleno), para que se vea subir aunque el mes vaya flojo.
+const fillTime = (sum: number) => 1500 + 700 * Math.min(1, sum);
+
+export default function Bonsai({ fill, width, instant, reduce }: Props) {
   const height = Math.round(width * RATIO);
   const [mask, setMask] = useState<string | null>(maskCache);
-  const [grown, setGrown] = useState(false);
+  const [grown, setGrown] = useState(!!reduce);
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     let alive = true;
     loadMask().then((m) => alive && setMask(m)).catch(() => alive && setMask('./tree.png'));
-    const id = setTimeout(() => alive && setGrown(true), 60);
+    const id = setTimeout(() => alive && setGrown(true), reduce ? 0 : START);
     return () => { alive = false; clearTimeout(id); };
   }, []);
 
@@ -54,16 +58,21 @@ export default function Bonsai({ fill, width }: Props) {
         display: 'flex', flexDirection: 'column-reverse',
       },
     },
-    fill.map((f, i) =>
-      React.createElement('div', {
+    // Se llena desde la maceta hacia arriba, una franja detrás de otra, como si subiera el agua.
+    fill.map((f, i) => {
+      const T = fillTime(total);
+      const before = total ? fill.slice(0, i).reduce((a, x) => a + x.share, 0) / total : 0;
+      const last = i === fill.length - 1;
+      const dur = total ? (f.share / total) * T : 0;
+      return React.createElement('div', {
         key: f.habit.id,
         style: {
-          height: grown ? `${(f.share * 100).toFixed(2)}%` : '0%',
+          height: grown || instant ? `${(f.share * 100).toFixed(2)}%` : "0%",
           background: grad(f.habit.color, 90),
           flex: 'none',
-          transition: `height 900ms cubic-bezier(.2,.8,.2,1) ${i * 120}ms`,
+          transition: instant || reduce ? 'none' : `height ${dur}ms ${last ? 'cubic-bezier(.2,.7,.3,1)' : 'linear'} ${Math.round(before * T)}ms`,
         },
-      }),
-    ),
+      });
+    }),
   );
 }
