@@ -1,7 +1,7 @@
 import React, { createContext, useContext } from 'react';
 
 export type Tab = 'hoy' | 'habitos' | 'recaps' | 'perfil';
-export type Route = { name: 'tabs' } | { name: 'habit'; id: string } | { name: 'goal'; id: string } | { name: 'ajustes' };
+export type Route = { name: 'tabs' } | { name: 'habit'; id: string } | { name: 'goal'; id: string } | { name: 'ajustes' } | { name: 'cuenta' };
 
 type Nav = {
   tab: Tab;

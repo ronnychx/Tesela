@@ -29,7 +29,7 @@ export type Goal = {
   archived?: boolean;
 };
 
-export type GoalEntry = { goalId: string; date: string; amount: number };
+export type GoalEntry = { id?: string; goalId: string; date: string; amount: number };
 
 export type Priority = { date: string; text: string; done: boolean };
 
@@ -51,4 +51,6 @@ export type State = {
   onboarded: boolean;
   focus?: string; // qué persigue (bienvenida)
   obstacle?: string; // su mayor obstáculo (bienvenida)
+  deleted?: string[]; // ids de hábitos y objetivos borrados (para que no reaparezcan al sincronizar)
+  seenVersion?: string; // última versión cuyas novedades ha visto
 };

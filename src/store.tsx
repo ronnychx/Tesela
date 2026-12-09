@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Goal, Habit, Mark, Settings, State } from './types';
+import { DEFAULT_SETTINGS, emptyState, normalize } from './state';
+import * as cloud from './cloud';
+export { DEFAULT_SETTINGS, emptyState, normalize };
 import { addDays, monthKey, setWeekStartPref, today, weekday } from './dates';
 
 const KEY = 'tesela:v1';
@@ -62,31 +65,6 @@ export const makeDemo = (): State => {
   };
 };
 
-export const DEFAULT_SETTINGS: Settings = { weekStart: 'lun', reduceMotion: false };
-
-export const emptyState = (name = ''): State => ({
-  v: 1, name, habits: [], marks: [], goals: [], entries: [], priorities: [], demo: false,
-  settings: { ...DEFAULT_SETTINGS }, onboarded: false,
-});
-
-// Completa campos que no existían en versiones anteriores de los datos.
-export const normalize = (raw: any): State => {
-  const base = emptyState();
-  const st: State = {
-    ...base,
-    ...raw,
-    habits: Array.isArray(raw?.habits) ? raw.habits : [],
-    marks: Array.isArray(raw?.marks) ? raw.marks : [],
-    goals: Array.isArray(raw?.goals) ? raw.goals : [],
-    entries: Array.isArray(raw?.entries) ? raw.entries : [],
-    priorities: Array.isArray(raw?.priorities) ? raw.priorities : [],
-    name: typeof raw?.name === 'string' ? raw.name : '',
-    settings: { ...DEFAULT_SETTINGS, ...(raw?.settings ?? {}) },
-  };
-  if (typeof raw?.onboarded !== 'boolean') st.onboarded = st.habits.length > 0 || st.goals.length > 0 || !!st.name;
-  return st;
-};
-
 // Valida una copia importada: tiene que parecer datos de Tesela.
 export const parseBackup = (text: string): State | null => {
   try {
@@ -138,12 +116,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [s, setS] = useState<State>(() => emptyState());
   const [ready, setReady] = useState(false);
   const loaded = useRef(false);
+  const sRef = useRef(s);
+  sRef.current = s;
+  const fromCloud = useRef(false); // el próximo cambio viene de fuera (carga o nube): no cuenta como cambio local
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
       .then((raw) => {
         if (raw) {
-          try { const st = normalize(JSON.parse(raw)); setS(st.demo ? stripDemo(st) : st); } catch { /* datos dañados: se empieza en vacío */ }
+          try { const st = normalize(JSON.parse(raw)); fromCloud.current = !st.demo; setS(st.demo ? stripDemo(st) : st); } catch { /* datos dañados: se empieza en vacío */ }
         }
       })
       .catch(() => {})
@@ -157,7 +138,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!loaded.current) return;
     AsyncStorage.setItem(KEY, JSON.stringify(s)).catch(() => {});
+    if (fromCloud.current) { fromCloud.current = false; return; }
+    cloud.markDirty();
   }, [s]);
+
+  // Cuenta y sincronización: arranca cuando ya se han leído los datos del dispositivo.
+  useEffect(() => {
+    if (!ready) return;
+    cloud.startCloud({
+      getState: () => sRef.current,
+      applyRemote: (st) => { fromCloud.current = true; sRef.current = st; setS(st); },
+    });
+  }, [ready]);
 
   const api = useMemo<Ctx>(() => {
     const set = (fn: (s: State) => State) => setS((prev) => fn(prev));
@@ -187,14 +179,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         set((p) => ({ ...p, priorities: p.priorities.map((x) => (x.date === today() ? { ...x, done: !x.done } : x)) })),
       addHabit: (h) => set((p) => ({ ...p, habits: [...p.habits, { ...h, id: uid(), createdAt: today() }] })),
       addGoal: (g) => set((p) => ({ ...p, goals: [...p.goals, { ...g, id: uid(), createdAt: today() }] })),
-      addEntry: (goalId, amount) => set((p) => ({ ...p, entries: [...p.entries, { goalId, date: today(), amount }] })),
+      addEntry: (goalId, amount) => set((p) => ({ ...p, entries: [...p.entries, { id: uid(), goalId, date: today(), amount }] })),
       remove: (kind, id) =>
         set((p) =>
           kind === 'habit'
-            ? { ...p, habits: p.habits.filter((h) => h.id !== id), marks: p.marks.filter((m) => m.habitId !== id) }
-            : { ...p, goals: p.goals.filter((g) => g.id !== id), entries: p.entries.filter((e) => e.goalId !== id) },
+            ? { ...p, habits: p.habits.filter((h) => h.id !== id), marks: p.marks.filter((m) => m.habitId !== id), deleted: [...(p.deleted ?? []), id] }
+            : { ...p, goals: p.goals.filter((g) => g.id !== id), entries: p.entries.filter((e) => e.goalId !== id), deleted: [...(p.deleted ?? []), id] },
         ),
-      reset: (demo) => setS((p) => (demo ? { ...makeDemo(), settings: p.settings } : { ...emptyState(p.name), settings: p.settings, onboarded: true })),
+      // Al borrar todo se recuerdan los ids para que otro dispositivo no los vuelva a traer.
+      reset: (demo) => setS((p) => {
+        const gone = [...(p.deleted ?? []), ...p.habits.map((h) => h.id), ...p.goals.map((g) => g.id)];
+        return demo ? { ...makeDemo(), settings: p.settings, deleted: gone, seenVersion: p.seenVersion } : { ...emptyState(p.name), settings: p.settings, onboarded: true, deleted: gone, seenVersion: p.seenVersion };
+      }),
       setSettings: (patch) => set((p) => ({ ...p, settings: { ...p.settings, ...patch } })),
       replaceAll: (st) => setS(st),
     };

@@ -15,8 +15,10 @@ import Crear from './src/screens/Crear';
 import Ajustes from './src/screens/Ajustes';
 import Bienvenida from './src/screens/Bienvenida';
 import Splash from './src/screens/Splash';
+import Cuenta from './src/screens/Cuenta';
+import NovedadesSheet from './src/screens/Novedades';
 import { EASE_OUT, Enter, Press, useMotion } from './src/motion';
-import { registerSW } from './src/web';
+import { applyUpdate, isUpdateReady, onUpdateReady, registerSW, VERSION } from './src/web';
 
 registerSW();
 
@@ -34,7 +36,9 @@ const icon = (tab: Tab, color: string) => {
 const LABEL: Record<Tab, string> = { hoy: 'Hoy', habitos: 'Hábitos', recaps: 'Recaps', perfil: 'Perfil' };
 
 function Shell() {
-  const { ready, s } = useStore();
+  const { ready, s, set } = useStore();
+  const [update, setUpdate] = useState(isUpdateReady());
+  useEffect(() => onUpdateReady(() => setUpdate(true)), []);
   const { reduce, nd } = useMotion();
   const [splash, setSplash] = useState(true);
   const [tab, setTab] = useState<Tab>('hoy');
@@ -69,6 +73,7 @@ function Shell() {
   if (top?.name === 'habit') screen = <HabitDetail id={top.id} />;
   else if (top?.name === 'goal') screen = <GoalDetail id={top.id} />;
   else if (top?.name === 'ajustes') screen = <Ajustes />;
+  else if (top?.name === 'cuenta') screen = <Cuenta />;
   else screen = tab === 'hoy' ? <Hoy /> : tab === 'habitos' ? <Habitos /> : tab === 'recaps' ? <Recaps /> : <Perfil />;
 
   // Transición según el movimiento: entrar a un detalle desliza desde la derecha; volver, desde la izquierda.
@@ -76,7 +81,8 @@ function Shell() {
   const dir = stack.length > depth.current ? 'push' : stack.length < depth.current ? 'pop' : 'tab';
   useEffect(() => { depth.current = stack.length; });
   const key = top ? `${top.name}:${'id' in top ? top.id : ''}` : `tab:${tab}`;
-  const onboarding = ready && !s.onboarded;
+  const onboarding = ready && !s.onboarded && !top;
+  const showNews = ready && s.onboarded && !splash && s.seenVersion !== VERSION && !s.demo;
 
   return (
     <NavCtx.Provider value={nav}>
@@ -102,10 +108,27 @@ function Shell() {
             <Text style={st.toastText}>{msg}</Text>
           </Animated.View>
           <Crear open={create.open} initial={create.kind} onClose={() => setCreate((c) => ({ ...c, open: false }))} />
+          {update && !splash ? <UpdateBanner /> : null}
+          <NovedadesSheet solo visible={showNews} onClose={() => set((p) => ({ ...p, seenVersion: VERSION }))} />
           {splash ? <Splash ready={ready} onDone={() => setSplash(false)} /> : null}
         </View>
       </View>
     </NavCtx.Provider>
+  );
+}
+
+// Aviso de versión nueva: baja desde arriba y recarga al tocar.
+function UpdateBanner() {
+  const { reduce, nd } = useMotion();
+  const a = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  useEffect(() => { Animated.spring(a, { toValue: 1, damping: 18, stiffness: 200, useNativeDriver: nd }).start(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Animated.View style={[st.update, { opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [-40, 0] }) }] }]}>
+      <Text style={st.updateText}>Hay una versión nueva de Tesela.</Text>
+      <Press onPress={applyUpdate} accessibilityRole="button" accessibilityLabel="Actualizar" scaleTo={0.94} style={st.updateBtn}>
+        <Text style={{ color: C.hueso, fontFamily: F.texto, fontWeight: '500', fontSize: 14 }}>Actualizar</Text>
+      </Press>
+    </Animated.View>
   );
 }
 
@@ -145,5 +168,8 @@ const st = StyleSheet.create({
   tabDot: { width: 4, height: 4, borderRadius: 4, backgroundColor: C.hueso, marginTop: 4 },
   plus: { width: 50, height: 50, borderRadius: 999, backgroundColor: C.hueso, alignItems: 'center', justifyContent: 'center', marginTop: -4 },
   toast: { position: 'absolute', left: 16, right: 16, bottom: 100, backgroundColor: C.hueso, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16 },
+  update: { position: 'absolute', top: 10, left: 12, right: 12, zIndex: 40, backgroundColor: C.crema, borderRadius: 16, paddingVertical: 10, paddingLeft: 16, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  updateText: { flex: 1, color: C.negro, fontFamily: F.texto, fontWeight: '500', fontSize: 14 },
+  updateBtn: { backgroundColor: C.negro, borderRadius: 999, paddingHorizontal: 14, height: 34, justifyContent: 'center' },
   toastText: { color: C.negro, fontFamily: F.texto, fontWeight: '500', fontSize: 15 },
 });

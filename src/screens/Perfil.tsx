@@ -9,6 +9,8 @@ import { Enter, Press } from '../motion';
 import { monthKey, shortDate, today } from '../dates';
 import { VERSION } from '../web';
 import { InstallInfo, useInstall } from './Instalar';
+import { useSync } from '../cloud';
+import { syncText } from './Cuenta';
 
 const Gear = () => (
   <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
@@ -22,6 +24,7 @@ export default function Perfil() {
   const nav = useNav();
   const install = useInstall();
   const [showInstall, setShowInstall] = useState(false);
+  const sync = useSync();
   const t = today();
   const thisMonth = s.marks.filter((m) => monthKey(m.date) === monthKey(t)).length;
   const first = [...s.habits.map((h) => h.createdAt), ...s.goals.map((g) => g.createdAt)].sort()[0];
@@ -62,8 +65,19 @@ export default function Perfil() {
         </View>
       </Enter>
 
+      {!sync.userId ? (
+        <Enter delay={90}>
+          <Press onPress={() => nav.push({ name: 'cuenta' })} accessibilityRole="button" accessibilityLabel="Guardar en tu cuenta"
+            style={{ backgroundColor: C.crema, borderRadius: 18, padding: 16, gap: 4 }}>
+            <T style={{ fontFamily: F.display, fontWeight: '700', fontSize: 17, color: C.negro }}>Guarda Tesela en tu cuenta</T>
+            <T v="small" style={{ color: C.cremaTexto }}>Ahora mismo todo vive solo en este móvil. Con tu email, lo tienes a salvo y en cualquier dispositivo.</T>
+          </Press>
+        </Enter>
+      ) : null}
+
       <Enter delay={110}>
         <Group>
+          {sync.userId ? <Row label="Cuenta" hint={`${sync.email} · ${syncText(sync.state, sync.at).toLowerCase()}`} onPress={() => nav.push({ name: 'cuenta' })} /> : null}
           <Row label="Ajustes" hint="Nombre, semana, animaciones, copias" onPress={() => nav.push({ name: 'ajustes' })} last={Platform.OS !== 'web' || install.installed} />
           {Platform.OS === 'web' && !install.installed ? (
             <Row label="Instalar en el móvil" hint="Icono en la pantalla de inicio" onPress={() => setShowInstall(true)} last />

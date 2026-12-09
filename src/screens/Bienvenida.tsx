@@ -6,7 +6,7 @@ import { BackIcon, Btn, Dot, Field, Grad, T } from '../ui';
 import { C, COLOR_KEYS, ColorKey } from '../theme';
 import { Enter, Press } from '../motion';
 import { Frequency } from '../types';
-import { pickTextFile } from '../web';
+import { pickTextFile, VERSION } from '../web';
 
 // Bienvenida de primera vez: una pregunta por pantalla, respuesta con un toque.
 // (Cuenta y notificaciones llegarán con el servidor.)
@@ -62,7 +62,7 @@ export default function Bienvenida() {
 
   const go = (n: number) => { setDir(n > step ? 1 : -1); setStep(n); };
   const finish = (after?: () => void) => {
-    set((p) => ({ ...p, name: name.trim(), focus: focus || undefined, obstacle: obstacle || undefined, onboarded: true }));
+    set((p) => ({ ...p, name: name.trim(), focus: focus || undefined, obstacle: obstacle || undefined, onboarded: true, seenVersion: VERSION }));
     after?.();
   };
   const restore = async () => {
@@ -71,7 +71,7 @@ export default function Bienvenida() {
     if (!txt) return;
     const st = parseBackup(txt);
     if (!st) return setErr('Ese archivo no parece una copia de Tesela.');
-    replaceAll(st);
+    replaceAll({ ...st, seenVersion: VERSION });
     nav.toast('Copia restaurada. Todo en su sitio.');
   };
 
@@ -150,7 +150,8 @@ export default function Bienvenida() {
   const footer = step === 0 ? (
     <View style={{ gap: 6 }}>
       <Btn title="Empezar" onPress={() => go(1)} />
-      {Platform.OS === 'web' ? <Btn title="Tengo una copia de Tesela" kind="ghost" onPress={restore} /> : null}
+      <Btn title="Ya tengo cuenta" kind="secondary" onPress={() => nav.push({ name: 'cuenta' })} />
+      {Platform.OS === 'web' ? <Btn title="Restaurar una copia" kind="ghost" onPress={restore} /> : null}
       {err ? <T v="small" style={{ color: C.error, textAlign: 'center' }}>{err}</T> : null}
     </View>
   ) : step === 1 ? (

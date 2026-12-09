@@ -9,6 +9,9 @@ import { Enter } from '../motion';
 import { State } from '../types';
 import { pickTextFile, saveFile, VERSION } from '../web';
 import { InstallInfo, useInstall } from './Instalar';
+import NovedadesSheet from './Novedades';
+import { useSync } from '../cloud';
+import { syncText } from './Cuenta';
 
 export default function Ajustes() {
   const { s, set, setSettings, reset, replaceAll } = useStore();
@@ -17,6 +20,8 @@ export default function Ajustes() {
   const [confirm, setConfirm] = useState<null | 'empty' | 'demo' | 'import'>(null);
   const [pending, setPending] = useState<State | null>(null);
   const [showInstall, setShowInstall] = useState(false);
+  const [news, setNews] = useState(false);
+  const sync = useSync();
   const web = Platform.OS === 'web';
 
   const exportar = async () => {
@@ -33,7 +38,7 @@ export default function Ajustes() {
     setConfirm('import');
   };
   const doConfirm = () => {
-    if (confirm === 'import' && pending) { replaceAll({ ...pending, settings: pending.settings ?? s.settings }); nav.toast('Copia restaurada.'); }
+    if (confirm === 'import' && pending) { replaceAll({ ...pending, settings: pending.settings ?? s.settings, seenVersion: s.seenVersion }); nav.toast('Copia restaurada.'); }
     else if (confirm === 'empty') { reset(false); nav.toast('Borrado. Hoja en blanco.'); }
     else if (confirm === 'demo') { reset(true); nav.toast('Datos de ejemplo cargados.'); }
     setConfirm(null); setPending(null);
@@ -57,6 +62,14 @@ export default function Ajustes() {
             <View style={{ padding: 14 }}>
               <Field label="Nombre para el saludo" value={s.name} onChangeText={(v) => set((p) => ({ ...p, name: v }))} placeholder="Tu nombre" autoCapitalize="words" />
             </View>
+          </Group>
+        </Enter>
+
+        <Enter delay={60}>
+          <Group title="Cuenta">
+            <Row label={sync.userId ? sync.email ?? 'Tu cuenta' : 'Guardar en tu cuenta'}
+              hint={sync.userId ? syncText(sync.state, sync.at) : 'Tus datos en la nube y en todos tus dispositivos.'}
+              onPress={() => nav.push({ name: 'cuenta' })} last />
           </Group>
         </Enter>
 
@@ -95,7 +108,6 @@ export default function Ajustes() {
 
         <Enter delay={200}>
           <Group title="Próximamente">
-            <Row label="Cuenta y sincronización" hint="Tus datos en todos tus dispositivos." value="Pronto" disabled />
             <Row label="Recordatorios" hint="Avisos con el tono de la casa." value="Pronto" disabled />
             <Row label="Idioma" value="Español" disabled last />
           </Group>
@@ -103,11 +115,12 @@ export default function Ajustes() {
 
         <Enter delay={240}>
           <Group title="Acerca de">
+            <Row label="Novedades" hint="Qué ha cambiado en cada versión" onPress={() => setNews(true)} />
             <Row label="Volver a ver la bienvenida" onPress={() => { set((p) => ({ ...p, onboarded: false })); nav.setTab('hoy'); }} />
             <Row label="Versión" value={`Tesela ${VERSION}`} last />
           </Group>
         </Enter>
-        <T v="small" style={{ textAlign: 'center' }}>Tus datos se guardan solo en este dispositivo.</T>
+        <T v="small" style={{ textAlign: 'center' }}>{sync.userId ? 'Tus datos se guardan en este dispositivo y en tu cuenta.' : 'Tus datos se guardan solo en este dispositivo.'}</T>
       </ScrollView>
 
       <Sheet visible={!!confirm} onClose={() => { setConfirm(null); setPending(null); }}>
@@ -118,6 +131,7 @@ export default function Ajustes() {
           <Btn title="Cancelar" kind="ghost" onPress={() => { setConfirm(null); setPending(null); }} />
         </View>
       </Sheet>
+      <NovedadesSheet visible={news} onClose={() => setNews(false)} />
       <Sheet visible={showInstall} onClose={() => setShowInstall(false)}>
         <InstallInfo onDone={() => setShowInstall(false)} />
       </Sheet>

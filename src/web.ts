@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 const w: any = typeof window !== 'undefined' ? window : null;
 const isWeb = Platform.OS === 'web' && !!w;
 
-export const VERSION = 'beta 0.2';
+export const VERSION = 'beta 0.3';
 
 // ¿Está abierta como app instalada (pantalla de inicio)?
 export const isStandalone = () =>
@@ -30,10 +30,30 @@ export const promptInstall = async () => {
   return r?.outcome === 'accepted';
 };
 
-// Service worker: permite abrirla sin conexión. No se registra dentro de un iframe (vista previa).
+// Service worker: permite abrirla sin conexión y detecta versiones nuevas.
+// No se registra dentro de un iframe (vista previa).
+let updateReady = false;
+const updListeners = new Set<() => void>();
+export const isUpdateReady = () => updateReady;
+export const onUpdateReady = (f: () => void) => { updListeners.add(f); return () => { updListeners.delete(f); }; };
+export const applyUpdate = () => { if (isWeb) w.location.reload(); };
+
 export const registerSW = () => {
   if (!isWeb || inFrame() || !('serviceWorker' in w.navigator) || w.location.protocol !== 'https:') return;
-  w.addEventListener('load', () => { w.navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {}); });
+  const sw = w.navigator.serviceWorker;
+  const hadController = !!sw.controller;
+  sw.addEventListener('controllerchange', () => {
+    if (!hadController) return; // primera instalación: no hay nada que actualizar
+    updateReady = true;
+    updListeners.forEach((f) => f());
+  });
+  w.addEventListener('load', () => {
+    sw.register('./sw.js', { scope: './' }).then((reg: any) => {
+      const check = () => reg.update().catch(() => {});
+      w.document.addEventListener('visibilitychange', () => { if (w.document.visibilityState === 'visible') check(); });
+      setInterval(check, 30 * 60 * 1000);
+    }).catch(() => {});
+  });
 };
 
 // Quita la pantalla de arranque estática del HTML.
