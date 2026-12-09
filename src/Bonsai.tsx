@@ -20,20 +20,29 @@ export const loadMask = async () => {
   return maskCache;
 };
 
-type Props = { fill: { habit: Habit; share: number }[]; width: number; instant?: boolean; reduce?: boolean; gold?: boolean };
+type Props = { fill: { habit: Habit; share: number }[]; width: number; instant?: boolean; reduce?: boolean; gold?: number }; // gold: 0–1, cuánto brilla el borde
 
-// Borde dorado (cuando hay prioridades cumplidas): contorno con drop-shadow sobre la silueta, y un brillo que respira.
+// Borde dorado (cuando hay prioridades cumplidas): contorno con drop-shadow sobre la silueta y un brillo que respira.
+// Hay 5 niveles: cuantas más prioridades cumplidas en el periodo, más brilla.
 export const GOLD_EDGE = '#ffd24d';
-const edge = (glow: number) =>
+export const goldLevel = (k: number) => (k <= 0 ? 0 : Math.min(5, Math.max(1, Math.ceil(k * 5))));
+const edge = (glow: number, alpha: number) =>
   // los drop-shadow se acumulan: 4 de 0,8 px dan un contorno de ~1,6 px
   [[0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]]
-    .map(([x, y]) => `drop-shadow(${x}px ${y}px 0 ${GOLD_EDGE})`).join(' ') + ` drop-shadow(0 0 ${glow}px rgba(255,210,77,.6))`;
+    .map(([x, y]) => `drop-shadow(${x}px ${y}px 0 ${GOLD_EDGE})`).join(' ') + ` drop-shadow(0 0 ${glow}px rgba(255,210,77,${alpha}))`;
 let styled = false;
 const injectStyle = () => {
   if (styled || typeof document === 'undefined') return;
   styled = true;
+  let css = '';
+  for (let l = 1; l <= 5; l++) {
+    const g = 2 + l * 2.4, a = (0.3 + l * 0.12).toFixed(2);
+    css += `@keyframes tgold${l}{0%,100%{filter:${edge(g, +a)}}50%{filter:${edge(g * 1.9, Math.min(1, +a + 0.15))}}}`;
+    css += `.tgold${l}{filter:${edge(g, +a)};animation:tgold${l} ${3.2 - l * 0.3}s ease-in-out infinite}`;
+  }
+  css += '.tgold-still{animation:none!important}';
   const el = document.createElement('style');
-  el.textContent = `@keyframes tgold{0%,100%{filter:${edge(4)}}50%{filter:${edge(10)}}}.tgold{filter:${edge(4)};animation:tgold 2.6s ease-in-out infinite}.tgold.still{animation:none}`;
+  el.textContent = css;
   document.head.appendChild(el);
 };
 
@@ -101,7 +110,7 @@ export default function Bonsai({ fill, width, instant, reduce, gold }: Props) {
   );
   if (!gold) return tree;
   return React.createElement('div', {
-    className: lit ? `tgold${reduce ? ' still' : ''}` : undefined,
+    className: lit ? `tgold${goldLevel(gold)}${reduce ? ' tgold-still' : ''}` : undefined,
     style: { width, height, transition: 'filter 600ms ease', filter: lit ? undefined : 'none' },
   }, tree);
 }

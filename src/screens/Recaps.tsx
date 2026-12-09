@@ -41,6 +41,8 @@ export default function Recaps() {
     : weekRecap(habits, s.marks, goals, s.entries, s.priorities);
   const extra = (rc.priorities > 0 ? 1 : 0) + (rc.returns > 0 ? 1 : 0);
   const maxLines = (rc.goals.length ? 4 : 5) - (extra === 2 ? 1 : 0);
+  // Brillo del borde dorado: parte de los días del periodo con la prioridad cumplida.
+  const goldK = rc.priorities ? Math.min(1, rc.priorities / Math.max(1, rc.daysSoFar)) : 0;
   const top = rc.lines[0]?.habit;
   const second = rc.lines[1]?.habit;
   const toggle = (id: string) => {
@@ -65,7 +67,7 @@ export default function Recaps() {
       // Safari (iPhone) a veces deja fuera fuentes o dibujos en la primera pasada: se hace una de calentamiento.
       if (isIOS()) await toPng(node, opts).catch(() => null);
       const cardUrl = await toPng(node, opts);
-      const url = await composeStory(cardUrl, W, H, bonsai, rc.fill, top, rc.priorities > 0);
+      const url = await composeStory(cardUrl, W, H, bonsai, rc.fill, top, goldK);
       setImg(url);
     } catch {
       setImg('error');
@@ -115,7 +117,7 @@ export default function Recaps() {
 
             <>
                 <View style={{ alignItems: 'center', marginTop: 16 }}>
-                  <Bonsai key={mode === 'month' ? key : days[0]} fill={rc.fill} width={132} instant={exporting} reduce={reduce} gold={rc.priorities > 0} />
+                  <Bonsai key={mode === 'month' ? key : days[0]} fill={rc.fill} width={132} instant={exporting} reduce={reduce} gold={goldK} />
                 </View>
                 <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 30, lineHeight: 31, letterSpacing: -1.3, color: C.hueso, marginTop: 14 }}>
                   Tu bonsái{'\n'}{mode === 'month' ? `de ${monthName(key)}` : 'de la semana'}.

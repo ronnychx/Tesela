@@ -2,7 +2,7 @@
 // para que la barra de perfil de arriba y la caja de respuesta de abajo (Instagram, TikTok, WhatsApp) no tapen nada.
 import { Habit } from './types';
 import { C, PALETTE } from './theme';
-import { GOLD_EDGE, loadMask } from './Bonsai';
+import { GOLD_EDGE, goldLevel, loadMask } from './Bonsai';
 
 export const STORY_W = 1080, STORY_H = 1920;
 const SAFE_TOP = 250, SAFE_BOTTOM = 340, SAFE_SIDE = 80;
@@ -15,7 +15,7 @@ const loadImg = (src: string) => new Promise<HTMLImageElement>((res, rej) => {
 });
 
 // El bonsái pintado a mano: franjas de color desde la maceta y recortado con la silueta del logo.
-async function bonsaiCanvas(fill: { habit: Habit; share: number }[], w: number, h: number, gold: boolean) {
+async function bonsaiCanvas(fill: { habit: Habit; share: number }[], w: number, h: number, gold: number) {
   const mask = await loadImg(await loadMask());
   const cv = document.createElement('canvas');
   cv.width = Math.round(w); cv.height = Math.round(h);
@@ -40,7 +40,7 @@ async function bonsaiCanvas(fill: { habit: Habit; share: number }[], w: number, 
   if (!gold) return { cv, pad: 0 };
 
   // Borde dorado: la silueta en oro, desplazada en círculo alrededor, con brillo; el bonsái encima.
-  const t = Math.max(3, cv.width * 0.018), pad = Math.ceil(t + cv.width * 0.12);
+  const t = Math.max(3, cv.width * 0.018), pad = Math.ceil(t + cv.width * 0.16);
   const sil = document.createElement('canvas');
   sil.width = cv.width; sil.height = cv.height;
   const sx = sil.getContext('2d')!;
@@ -52,9 +52,10 @@ async function bonsaiCanvas(fill: { habit: Habit; share: number }[], w: number, 
   out.width = cv.width + pad * 2; out.height = cv.height + pad * 2;
   const ox = out.getContext('2d')!;
   ox.save();
-  ox.shadowColor = 'rgba(255,210,77,.8)';
-  ox.shadowBlur = cv.width * 0.07;
-  ox.drawImage(sil, pad, pad);
+  const l = goldLevel(gold);
+  ox.shadowColor = `rgba(255,210,77,${(0.25 + l * 0.15).toFixed(2)})`;
+  ox.shadowBlur = cv.width * (0.012 + l * 0.024);
+  for (let i = 0; i < Math.ceil(l / 2); i++) ox.drawImage(sil, pad, pad); // más pasadas = más brillo
   ox.restore();
   for (let a = 0; a < 16; a++) {
     const ang = (a / 16) * Math.PI * 2;
@@ -67,7 +68,7 @@ async function bonsaiCanvas(fill: { habit: Habit; share: number }[], w: number, 
 export async function composeStory(
   cardUrl: string, cardW: number, cardH: number,
   bonsai: { x: number; y: number; w: number; h: number } | null,
-  fill: { habit: Habit; share: number }[], glow?: Habit, gold = false,
+  fill: { habit: Habit; share: number }[], glow?: Habit, gold = 0,
 ) {
   const cv = document.createElement('canvas');
   cv.width = STORY_W; cv.height = STORY_H;
