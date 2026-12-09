@@ -29,7 +29,8 @@ export default function Perfil() {
   const changePhoto = async () => {
     setPhotoSheet(false);
     const img = await pickAvatar();
-    if (!img) return;
+    if (img === null) return;
+    if (!img) { nav.toast('No he podido leer esa foto. Prueba con otra.'); return; }
     set((p) => ({ ...p, avatar: img }));
     nav.toast('Foto actualizada.');
   };

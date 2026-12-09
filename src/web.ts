@@ -78,46 +78,66 @@ export const saveFile = async (name: string, text: string): Promise<'shared' | '
   }
 };
 
-export const pickTextFile = (): Promise<string | null> => new Promise((resolve) => {
+// Selector de archivos. En iPhone, el campo tiene que estar dentro de la página:
+// si no, Safari puede perderlo mientras eliges y nunca avisa de la elección.
+const pickFile = (accept: string): Promise<File | null> => new Promise((resolve) => {
   if (!isWeb) return resolve(null);
   const i = w.document.createElement('input');
   i.type = 'file';
-  i.accept = 'application/json,.json';
-  i.onchange = () => {
-    const f = i.files?.[0];
-    if (!f) return resolve(null);
-    f.text().then(resolve, () => resolve(null));
-  };
+  i.accept = accept;
+  i.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+  w.document.body.appendChild(i);
+  let done = false;
+  const finish = (f: File | null) => { if (done) return; done = true; resolve(f); setTimeout(() => i.remove(), 0); };
+  i.addEventListener('change', () => finish(i.files?.[0] ?? null));
+  i.addEventListener('cancel', () => finish(null));
   i.click();
 });
 
-// Foto de perfil: elige una imagen, la recorta cuadrada y la reduce (≈30 KB) para guardarla con los datos.
-export const pickAvatar = (size = 320): Promise<string | null> => new Promise((resolve) => {
-  if (!isWeb) return resolve(null);
-  const i = w.document.createElement('input');
-  i.type = 'file';
-  i.accept = 'image/*';
-  i.onchange = () => {
-    const f = i.files?.[0];
-    if (!f) return resolve(null);
-    const url = w.URL.createObjectURL(f);
-    const img = new w.Image();
-    img.onload = () => {
-      try {
-        const side = Math.min(img.naturalWidth, img.naturalHeight);
-        const c = w.document.createElement('canvas');
-        c.width = size; c.height = size;
-        const ctx = c.getContext('2d');
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
-        resolve(c.toDataURL('image/jpeg', 0.82));
-      } catch { resolve(null); } finally { w.URL.revokeObjectURL(url); }
-    };
-    img.onerror = () => { w.URL.revokeObjectURL(url); resolve(null); };
-    img.src = url;
-  };
-  i.click();
+export const pickTextFile = async (): Promise<string | null> => {
+  const f = await pickFile('application/json,.json');
+  if (!f) return null;
+  try { return await f.text(); } catch { return null; }
+};
+
+const loadImage = (src: string): Promise<any> => new Promise((resolve, reject) => {
+  const img = new w.Image();
+  img.onload = () => resolve(img);
+  img.onerror = reject;
+  img.src = src;
 });
+
+// Foto de perfil: elige una imagen, la recorta cuadrada y la reduce (≈30 KB) para guardarla con los datos.
+export const pickAvatar = async (size = 320): Promise<string | null> => {
+  // Devuelve la foto, null si no se eligió ninguna o '' si no se pudo leer.
+  const f = await pickFile('image/*');
+  if (!f) return null;
+  let url: string | null = null;
+  try {
+    let src: any;
+    try {
+      // Respeta la orientación de la foto del móvil
+      src = await (w.createImageBitmap ? w.createImageBitmap(f, { imageOrientation: 'from-image' }) : Promise.reject());
+    } catch {
+      url = w.URL.createObjectURL(f);
+      src = await loadImage(url!);
+    }
+    const sw = src.width ?? src.naturalWidth;
+    const sh = src.height ?? src.naturalHeight;
+    const side = Math.min(sw, sh);
+    const c = w.document.createElement('canvas');
+    c.width = size; c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, (sw - side) / 2, (sh - side) / 2, side, side, 0, 0, size, size);
+    src.close?.();
+    return c.toDataURL('image/jpeg', 0.82);
+  } catch {
+    return ''; // no se pudo leer la imagen (null = no eligió ninguna)
+  } finally {
+    if (url) w.URL.revokeObjectURL(url);
+  }
+};
 
 // Parte visible de la pantalla. En iPhone, al salir el teclado se encoge y la página se desplaza:
 // sirve para colocar cosas justo encima del teclado.
