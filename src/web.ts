@@ -1,5 +1,6 @@
 // Utilidades que solo tienen sentido en el navegador (PWA). En nativo no hacen nada.
 import { Platform } from 'react-native';
+import { useEffect, useState } from 'react';
 
 const w: any = typeof window !== 'undefined' ? window : null;
 const isWeb = Platform.OS === 'web' && !!w;
@@ -119,3 +120,22 @@ export const pickAvatar = (size = 320): Promise<string | null> => new Promise((r
   };
   i.click();
 });
+
+// Parte visible de la pantalla. En iPhone, al salir el teclado se encoge y la página se desplaza:
+// sirve para colocar cosas justo encima del teclado.
+const readVV = () => {
+  const vv = w?.visualViewport;
+  return { h: vv?.height ?? w?.innerHeight ?? 800, top: vv?.offsetTop ?? 0 };
+};
+export function useVisualViewport() {
+  const [v, setV] = useState(readVV);
+  useEffect(() => {
+    const vv = w?.visualViewport;
+    if (!isWeb || !vv) return;
+    const f = () => setV(readVV());
+    vv.addEventListener('resize', f);
+    vv.addEventListener('scroll', f);
+    return () => { vv.removeEventListener('resize', f); vv.removeEventListener('scroll', f); };
+  }, []);
+  return v;
+}

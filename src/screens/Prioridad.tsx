@@ -7,6 +7,7 @@ import { CheckCircle, T } from '../ui';
 import { F } from '../theme';
 import { today } from '../dates';
 import { EASE_OUT, ND, Press, useMotion } from '../motion';
+import { useVisualViewport } from '../web';
 
 // La prioridad del día tiene su propio color: oro.
 export const ORO = { claro: '#fff1b8', a: '#f6d065', m: '#e9b53f', b: '#b07f22', texto: '#2a1f05', sub: '#6a5216' };
@@ -141,10 +142,23 @@ function FocusEditor({ origin, initial, onClose }: { origin: Box; initial: strin
   const input = useRef<any>(null);
   const closing = useRef(false);
 
+  const vv = useVisualViewport();
   const tw = Math.min(W - 32, 460);
-  const th = 300;
   const tx = (W - tw) / 2;
-  const ty = Math.max(24, Math.min(H * 0.16, H - th - 320));
+  // Con el teclado abierto, la tarjeta se centra en el hueco visible que queda encima.
+  // (En iPhone, la altura de la ventana también se encoge con el teclado: se compara con la más alta vista.)
+  const base = useRef(Math.max(vv.h, H));
+  base.current = Math.max(base.current, vv.h);
+  const kb = vv.h < base.current * 0.82;
+  const th = kb ? Math.max(190, Math.min(280, vv.h - 32)) : 300;
+  const ty = kb ? vv.top + Math.max(12, (vv.h - th) / 2) : vv.top + Math.max(24, Math.min(vv.h * 0.16, vv.h - th - 320));
+  const tyV = useRef(new Animated.Value(ty)).current;
+  const thV = useRef(new Animated.Value(th)).current;
+  useEffect(() => {
+    const cfg = { damping: 24, stiffness: 260, useNativeDriver: false };
+    Animated.parallel([Animated.spring(tyV, { toValue: ty, ...cfg }), Animated.spring(thV, { toValue: th, ...cfg })]).start();
+  }, [ty, th]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toward = (from: number, v: Animated.Value) => Animated.add(Animated.multiply(Animated.subtract(1, p), from), Animated.multiply(p, v));
 
   useEffect(() => {
     Animated.spring(p, { toValue: 1, damping: 20, stiffness: 190, mass: 0.9, useNativeDriver: false }).start();
@@ -185,7 +199,7 @@ function FocusEditor({ origin, initial, onClose }: { origin: Box; initial: strin
       {/* Chispas del sello */}
       {sparks.map((k, i) => (
         <Animated.View key={i} pointerEvents="none" style={{
-          position: 'absolute', left: tx + tw / 2 - k.s / 2, top: ty + th / 2 - k.s / 2, width: k.s, height: k.s, borderRadius: 2,
+          position: 'absolute', left: tx + tw / 2 - k.s / 2, top: ty + th / 2 - k.s / 2, zIndex: 2, width: k.s, height: k.s, borderRadius: 2,
           backgroundColor: i % 3 ? ORO.a : ORO.claro,
           opacity: seal.interpolate({ inputRange: [0, 0.15, 0.8, 1], outputRange: [0, 1, 1, 0] }),
           transform: [
@@ -197,16 +211,16 @@ function FocusEditor({ origin, initial, onClose }: { origin: Box; initial: strin
       ))}
 
       <Animated.View style={{
-        position: 'absolute', left: lerp(origin.x, tx), top: lerp(origin.y, ty), width: lerp(origin.w, tw), height: lerp(origin.h, th),
+        position: 'absolute', left: lerp(origin.x, tx), top: toward(origin.y, tyV), width: lerp(origin.w, tw), height: toward(origin.h, thV),
         borderRadius: lerp(18, 28), overflow: 'hidden',
         transform: [{ scale: seal.interpolate({ inputRange: [0, 0.25, 0.6, 1], outputRange: [1, 1.06, 0.99, 1] }) }],
         shadowColor: ORO.m, shadowOpacity: 0.5, shadowRadius: 40,
       }}>
         <GoldBg r={28} />
         <Shine v={seal} w={tw} />
-        <Animated.View style={{ flex: 1, padding: 22, opacity: content }}>
+        <Animated.View style={{ flex: 1, padding: th > 230 ? 22 : 18, opacity: content }}>
           <T v="label" style={{ color: ORO.sub }}>Prioridad de hoy</T>
-          <T style={{ fontFamily: F.acento, fontStyle: 'italic', fontWeight: '300', fontSize: 17, color: ORO.sub, marginTop: 4 }}>Si hoy solo hicieras una cosa…</T>
+          {th > 230 ? <T style={{ fontFamily: F.acento, fontStyle: 'italic', fontWeight: '300', fontSize: 17, color: ORO.sub, marginTop: 4 }}>Si hoy solo hicieras una cosa…</T> : null}
           <TextInput ref={input} value={text} onChangeText={(v) => setText(v.replace(/\n/g, ' ').slice(0, MAX))}
             multiline blurOnSubmit returnKeyType="done" onSubmitEditing={confirm}
             placeholder="Escríbela aquí" placeholderTextColor="rgba(42,31,5,0.4)" accessibilityLabel="Prioridad de hoy"
