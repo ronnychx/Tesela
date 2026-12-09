@@ -1,6 +1,6 @@
 // Cálculos de los recaps (mes y semana), contados en palabras y sin porcentajes.
 import { Goal, GoalEntry, Habit, Mark, Priority } from './types';
-import { addDays, monthDays, monthKey, monthName, prevMonth, today, weekDays, weekStart } from './dates';
+import { addDays, monthDays, monthKey, monthName, prevMonth, shortDate, today, weekDays, weekStart } from './dates';
 import { daysLeft, goalProgress, marksOf, periodTarget } from './stats';
 
 const fmt = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
@@ -35,10 +35,17 @@ function recap(habits: Habit[], marks: Mark[], goals: Goal[], entries: GoalEntry
   const own = marks.filter((m) => ids.has(m.habitId));
 
   // Días del periodo (hasta hoy) con al menos una marca.
-  const days = P.days.filter((d) => d <= t);
+  // Solo cuentan los días desde que empezaste (el hábito más antiguo o la primera marca), no los de antes.
+  const start = [...habits.map((h) => h.createdAt), ...own.map((m) => m.date)].reduce((a, d) => (!a || d < a ? d : a), '');
+  const days = P.days.filter((d) => d <= t && (!start || d >= start));
   const marked = new Set(own.map((m) => m.date));
   const daysWithSomething = days.filter((d) => marked.has(d)).length;
-  const sub = `De ${days.length} ${days.length === 1 ? 'día' : 'días'}, ${daysWithSomething} con algo hecho.`;
+  const n = days.length;
+  const sub = start > P.days[0] && n === 1
+    ? (daysWithSomething ? 'Empezaste hoy: 1 día con algo hecho.' : 'Empezaste hoy.')
+    : start > P.days[0]
+      ? `Desde el ${shortDate(start)}: ${daysWithSomething} de ${n} días con algo hecho.`
+      : `${daysWithSomething} de ${n} ${n === 1 ? 'día' : 'días'} con algo hecho.`;
 
   // Vueltas: días con marca después de al menos 2 días seguidos sin marcar (y con marcas antes de la pausa).
   const first = own.reduce((a, m) => (a && a < m.date ? a : m.date), '');

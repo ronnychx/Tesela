@@ -40,7 +40,7 @@ export default function Recaps() {
     ? monthRecap(habits, s.marks, goals, s.entries, s.priorities, key)
     : weekRecap(habits, s.marks, goals, s.entries, s.priorities);
   const extra = (rc.priorities > 0 ? 1 : 0) + (rc.returns > 0 ? 1 : 0);
-  const maxLines = (rc.goals.length ? 4 : 5) - (extra === 2 ? 1 : 0);
+  const maxLines = (rc.goals.length ? 4 : 5) - (extra === 2 ? 1 : 0) - (rc.sub.length > 38 ? 1 : 0); // si la frase ocupa dos líneas, un hábito menos
   // Brillo del borde dorado: parte de los días del periodo con la prioridad cumplida.
   const goldK = rc.priorities ? Math.min(1, rc.priorities / Math.max(1, rc.daysSoFar)) : 0;
   const top = rc.lines[0]?.habit;
