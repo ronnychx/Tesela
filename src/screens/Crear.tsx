@@ -61,7 +61,7 @@ export default function Crear({ open, initial, editId, onClose }: { open: boolea
     if (kind === 'habit') {
       const data = { name: name.trim(), color, freq: daily ? { kind: 'daily' as const } : { kind: 'weekly' as const, times }, unit: unit.trim() || undefined };
       if (editing) { updateHabit(editId!, data); nav.toast('Cambios guardados.'); }
-      else { addHabit(data); nav.toast(`${name.trim()}: creado. El primero cuenta igual que los demás.`); }
+      else { addHabit(data); nav.toast(`${name.trim()}: hábito creado.`); }
     } else {
       const n = parseFloat(target.replace(',', '.'));
       if (period !== 'deadline' && !(n > 0)) return setErr('Pon una meta con número, por ejemplo 3.');

@@ -81,7 +81,7 @@ export default function PriorityCard() {
     togglePriority();
     if (wasDone) return;
     try { (globalThis as any).navigator?.vibrate?.([12, 40, 24]); } catch { /* sin vibración */ }
-    if (reduce) { nav.toast('Lo único que importaba hoy: hecho.'); return; }
+    if (reduce) { nav.toast('Prioridad completada.'); return; }
     const c = checkRef.current;
     if (c?.measureInWindow) c.measureInWindow((x: number, y: number, w: number, h: number) => setBurst({ x: x + w / 2, y: y + h / 2 }));
     else setBurst({ x: 300, y: 200 });
@@ -122,7 +122,7 @@ export default function PriorityCard() {
             if (text === null) return;
             if (text !== (prio?.text ?? '')) {
               setPriority(text);
-              if (text.trim()) nav.toast('Fijada. Hoy va de esto.');
+              if (text.trim()) nav.toast('Prioridad fijada.');
             }
             setTimeout(celebrateCard, 60);
           }} />
@@ -319,7 +319,7 @@ function GoldBurst({ at, onDone }: { at: { x: number; y: number }; onDone: () =>
           transform: [{ scale: msg.interpolate({ inputRange: [0, 1, 2], outputRange: [0.6, 1, 1.08] }) }],
         }}>
           <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 64, letterSpacing: -2.5, color: ORO.a, textShadowColor: 'rgba(233,181,63,0.6)', textShadowRadius: 30 }}>Hecho.</T>
-          <T style={{ fontFamily: F.acento, fontStyle: 'italic', fontWeight: '300', fontSize: 22, color: ORO.claro, marginTop: 4 }}>Lo único que importaba hoy.</T>
+          <T style={{ fontFamily: F.acento, fontStyle: 'italic', fontWeight: '300', fontSize: 22, color: ORO.claro, marginTop: 4 }}>Prioridad completada.</T>
         </Animated.View>
       </Pressable>
     </Modal>

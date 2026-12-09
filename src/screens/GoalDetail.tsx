@@ -25,7 +25,7 @@ export default function GoalDetail({ id }: { id: string }) {
   const add = (n: number) => {
     addEntry(g.id, n);
     const after = p + n;
-    if (g.target && after >= g.target && p < g.target) nav.toast(`${g.name}: cumplido 🏁 Esto ya nadie te lo quita.`);
+    if (g.target && after >= g.target && p < g.target) nav.toast(`${g.name}: objetivo cumplido.`);
     else nav.toast(`+${fmt(n)} ${g.unit ?? ''}. Sumado.`);
   };
 

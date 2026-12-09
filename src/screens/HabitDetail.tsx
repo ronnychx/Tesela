@@ -137,7 +137,7 @@ export default function HabitDetail({ id }: { id: string }) {
         )}
 
         <T v="h2" style={{ fontSize: 18, marginTop: 6 }}>Últimas veces</T>
-        {all.length === 0 ? <T v="sec">Todavía nada. La primera cuenta igual que las demás.</T> : all.slice(0, 6).map((m) => (
+        {all.length === 0 ? <T v="sec">Todavía no hay marcas.</T> : all.slice(0, 6).map((m) => (
           <View key={m.date} style={{ flexDirection: 'row', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.elevado }}>
             <T v="sec" style={{ width: 120 }}>{longDate(m.date).split(',')[0].slice(0, 3).toLowerCase()} {shortDate(m.date)}</T>
             <View style={{ flex: 1 }}>

@@ -31,7 +31,7 @@ export default function Perfil() {
     const img = await pickAvatar();
     if (!img) return;
     set((p) => ({ ...p, avatar: img }));
-    nav.toast('Foto puesta. Te queda bien.');
+    nav.toast('Foto actualizada.');
   };
   const sync = useSync();
   const t = today();

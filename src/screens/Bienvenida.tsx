@@ -18,10 +18,10 @@ const FOCUS = [
   { id: 'cabeza', label: 'Tener la cabeza en orden' },
 ];
 const OBSTACLE = [
-  { id: 'olvido', label: 'Me olvido', tip: 'Pon Tesela en tu pantalla de inicio, cerca de lo que más abres. El olvido odia la cercanía.' },
-  { id: 'tiempo', label: 'No encuentro tiempo', tip: 'Empieza tan pequeño que dé vergüenza no hacerlo. Diez minutos cuentan.' },
+  { id: 'olvido', label: 'Me olvido', tip: 'Pon Tesela en tu pantalla de inicio, cerca de las apps que más abres.' },
+  { id: 'tiempo', label: 'No encuentro tiempo', tip: 'Empieza con algo pequeño: diez minutos cuentan.' },
   { id: 'abandono', label: 'Empiezo fuerte y lo dejo', tip: 'Mejor tres veces por semana todo el año que siete durante una semana. Aquí nada vuelve a cero.' },
-  { id: 'disperso', label: 'Me disperso', tip: 'Una sola prioridad al día. Solo una. Esa es la gracia.' },
+  { id: 'disperso', label: 'Me disperso', tip: 'Fija una sola prioridad al día.' },
 ];
 type Sug = { name: string; color: ColorKey; freq: Frequency; unit?: string };
 const SUGGEST: Record<string, Sug[]> = {
@@ -72,7 +72,7 @@ export default function Bienvenida() {
     const st = parseBackup(txt);
     if (!st) return setErr('Ese archivo no parece una copia de Tesela.');
     replaceAll({ ...st, seenVersion: VERSION });
-    nav.toast('Copia restaurada. Todo en su sitio.');
+    nav.toast('Copia restaurada.');
   };
 
   const tip = OBSTACLE.find((o) => o.id === obstacle)?.tip;
@@ -130,7 +130,7 @@ export default function Bienvenida() {
         <View style={{ gap: 8 }}>
           {(SUGGEST[focus] ?? SUGGEST.constancia).map((h, i) => (
             <Enter key={h.name} delay={60 + i * 50}>
-              <Press onPress={() => finish(() => { addHabit(h); nav.toast(`${h.name}: ya está en Hoy. El primero cuenta igual que los demás.`); })}
+              <Press onPress={() => finish(() => { addHabit(h); nav.toast(`${h.name}: añadido a Hoy.`); })}
                 accessibilityRole="button" accessibilityLabel={`Empezar con ${h.name}`}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.tarjeta, borderWidth: 1, borderColor: C.borde, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16 }}>
                 <Dot color={h.color} size={12} />

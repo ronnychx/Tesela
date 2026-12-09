@@ -51,7 +51,7 @@ export default function Cuenta() {
     const e = await verifyCode(email.trim().toLowerCase(), c);
     setBusy(false);
     if (e) return setErr(/expired|invalid/i.test(e) ? 'Código incorrecto o caducado. Pide otro.' : 'No he podido comprobar el código. Prueba otra vez.');
-    nav.toast('Dentro. Tus datos ya viajan contigo.');
+    nav.toast('Sesión iniciada. Tus datos se sincronizan.');
     nav.back();
   };
   const salir = async () => {
@@ -60,7 +60,7 @@ export default function Cuenta() {
     setBusy(false);
     setConfirmOut(false);
     if (e) return setErr(e);
-    nav.toast('Sesión cerrada. Lo de este móvil se queda aquí.');
+    nav.toast('Sesión cerrada.');
   };
 
   return (

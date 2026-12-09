@@ -26,7 +26,7 @@ export default function Ajustes() {
 
   const exportar = async () => {
     const r = await saveFile(`tesela-copia-${today()}.json`, makeBackup(s));
-    if (r === 'shared' || r === 'downloaded') nav.toast('Copia guardada. Guárdala donde no se pierda.');
+    if (r === 'shared' || r === 'downloaded') nav.toast('Copia guardada.');
     else if (r === 'error') nav.toast('No he podido crear la copia en este navegador.');
   };
   const importar = async () => {
@@ -39,7 +39,7 @@ export default function Ajustes() {
   };
   const doConfirm = () => {
     if (confirm === 'import' && pending) { replaceAll({ ...pending, settings: pending.settings ?? s.settings, seenVersion: s.seenVersion }); nav.toast('Copia restaurada.'); }
-    else if (confirm === 'empty') { reset(false); nav.toast('Borrado. Hoja en blanco.'); }
+    else if (confirm === 'empty') { reset(false); nav.toast('Todo borrado.'); }
     else if (confirm === 'demo') { reset(true); nav.toast('Datos de ejemplo cargados.'); }
     setConfirm(null); setPending(null);
   };
