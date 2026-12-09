@@ -57,8 +57,6 @@ export const registerSW = () => {
   });
 };
 
-// Quita la pantalla de arranque estática del HTML.
-export const removeBoot = () => { if (isWeb) w.document.getElementById('boot')?.remove(); };
 
 // Copia de seguridad: compartir como archivo (iPhone) o descargar.
 export const saveFile = async (name: string, text: string): Promise<'shared' | 'downloaded' | 'cancelled' | 'error'> => {

@@ -41,8 +41,15 @@ ${splash}
       #root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box}
       input,textarea{outline:none}
       :focus-visible{outline:2px solid #f4f2ec;outline-offset:2px}
-      #boot{position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:#0a0a0a;display:flex;align-items:center;justify-content:center;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box}
-      #boot img{width:96px;height:80px}
+      #boot{position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:#0a0a0a;display:flex;align-items:center;justify-content:center;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box;transition:opacity .45s ease}
+      #boot.out{opacity:0}
+      #boot.out img{transform:scale(1.06);transition:transform .45s ease}
+      /* Arranque: el bonsái aparece desde su centro hacia fuera (empieza antes de que cargue la app) */
+      @property --r{syntax:'<percentage>';inherits:false;initial-value:0%}
+      #boot img{width:96px;height:80px;--r:0%;-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 var(--r),transparent calc(var(--r) + 18%));mask-image:radial-gradient(circle at 50% 50%,#000 var(--r),transparent calc(var(--r) + 18%));animation:tgrow 1.4s cubic-bezier(.3,.1,.2,1) .15s forwards,tscale 1.4s cubic-bezier(.2,.8,.2,1) .15s both}
+      @keyframes tgrow{to{--r:88%}}
+      @keyframes tscale{from{transform:scale(.9)}to{transform:scale(1)}}
+      @media (prefers-reduced-motion:reduce){#boot img{animation:none;-webkit-mask-image:none;mask-image:none}}
     </style>
 `;
 html = html.replace('</head>', head + '</head>');
