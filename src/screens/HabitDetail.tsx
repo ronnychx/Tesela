@@ -1,0 +1,174 @@
+import React, { useState } from 'react';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
+import Svg, { Circle, Polyline } from 'react-native-svg';
+import { useStore } from '../store';
+import { useNav } from '../nav';
+import { Avatars, BackIcon, Btn, Card, Dot, Grad, Sheet, T } from '../ui';
+import { C, F, PALETTE } from '../theme';
+import { addDays, weekLabels, longDate, monthKey, monthName, shortDate, today, weekDays, weekStart } from '../dates';
+import { freqLabel, habitMonth, markOn, marksOf, totalMarks, weekCount } from '../stats';
+import MarkSheet from './MarkSheet';
+import { Habit } from '../types';
+
+export default function HabitDetail({ id }: { id: string }) {
+  const { s, toggleMark, remove } = useStore();
+  const nav = useNav();
+  const [sheet, setSheet] = useState<Habit | null>(null);
+  const [invite, setInvite] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const h = s.habits.find((x) => x.id === id);
+  if (!h) return null;
+  const t = today();
+  const days = weekDays(t);
+  const done = !!markOn(s.marks, h.id, t);
+  const month = habitMonth(s.marks, h, monthKey(t));
+  const all = marksOf(s.marks, h.id).sort((a, b) => (a.date < b.date ? 1 : -1));
+  const color = PALETTE[h.color];
+
+  // Evolución del dato: suma por semana, últimas 8 semanas
+  const weeks = Array.from({ length: 8 }, (_, i) => weekStart(addDays(t, -7 * (7 - i))));
+  const weekly = weeks.map((ws) => {
+    const set = new Set(weekDays(ws));
+    return all.filter((m) => set.has(m.date)).reduce((a, m) => a + (m.value ?? 0), 0);
+  });
+  const max = Math.max(1, ...weekly);
+  const W = 300, H = 80;
+  const pts = weekly.map((v, i) => `${(i * W) / 7},${H - (v / max) * (H - 8) - 4}`).join(' ');
+
+  const members = h.shared ? [{ name: 'Tú', marks: marksOf(s.marks, h.id).map((m) => m.date) }, ...h.shared.members] : [];
+  const fmt = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
+
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 44, paddingBottom: 130, gap: 12 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Pressable onPress={nav.back} accessibilityLabel="Volver" style={{ width: 44, height: 44, marginLeft: -10, alignItems: 'center', justifyContent: 'center' }}><BackIcon /></Pressable>
+          {h.shared ? <Btn title="Invitar" kind="secondary" onPress={() => setInvite(true)} style={{ height: 38 }} /> : null}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Dot color={h.color} size={12} />
+          <T v="sec">{h.shared ? 'Compartido · ' : 'Hábito · '}{freqLabel(h).toLowerCase()}</T>
+        </View>
+        <T v="h1" style={{ fontSize: 40, lineHeight: 42 }}>{h.name}</T>
+
+        <Card style={{ padding: 18, borderRadius: 20 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+            <T v="big" style={{ fontSize: 54, lineHeight: 56 }}>{totalMarks(s.marks, h)}</T>
+            <T v="h2" style={{ color: C.texto2 }}>{h.freq.kind === 'daily' ? 'días' : 'veces'}</T>
+          </View>
+          <T v="sec" style={{ marginTop: 4 }}>desde el {shortDate(h.createdAt)} · los que fallaste no restan</T>
+          {!h.shared && (
+            <View style={{ flexDirection: 'row', gap: 6, marginTop: 16 }}>
+              {days.map((d, i) => {
+                const m = !!markOn(s.marks, h.id, d);
+                return (
+                  <View key={d} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+                    {m ? <Grad color={h.color} w={'100%'} h={30} r={9} /> : <View style={{ width: '100%', height: 30, borderRadius: 9, backgroundColor: d > t ? 'transparent' : C.elevado, borderWidth: d === t ? 2 : 0, borderColor: color.a }} />}
+                    <T v="small" style={{ fontSize: 11, color: d === t ? C.hueso : C.texto2 }}>{weekLabels()[i]}</T>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+        </Card>
+
+        {h.shared && (
+          <Card style={{ padding: 16, borderRadius: 20 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
+              <T v="h2" style={{ fontSize: 17 }}>Esta semana</T>
+              <T v="small">{shortDate(days[0])} – {shortDate(days[6])}</T>
+            </View>
+            <View style={{ gap: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 4, paddingLeft: 56, paddingRight: 40 }}>
+                {weekLabels().map((d, i) => <T key={d} v="small" style={{ flex: 1, textAlign: 'center', fontSize: 11, color: days[i] === t ? C.hueso : C.texto2 }}>{d}</T>)}
+              </View>
+              {members.map((m) => {
+                const n = days.filter((d) => m.marks.includes(d)).length;
+                return (
+                  <View key={m.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <T v="body" style={{ width: 52, fontSize: 14, color: m.name === 'Tú' ? C.hueso : '#c9c6be' }}>{m.name}</T>
+                    {days.map((d) => m.marks.includes(d)
+                      ? <Grad key={d} color={h.color} w={0} h={26} r={8} style={{ flex: 1 }} />
+                      : <View key={d} style={{ flex: 1, height: 26, borderRadius: 8, backgroundColor: d > t ? 'transparent' : C.elevado, borderWidth: d === t && m.name === 'Tú' ? 2 : 0, borderColor: color.a }} />)}
+                    <T v="num" style={{ width: 36, textAlign: 'right', fontSize: 14 }}>{n}/{h.freq.kind === 'weekly' ? h.freq.times : 7}</T>
+                  </View>
+                );
+              })}
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
+              <Avatars names={['Tú', ...h.shared.members.map((m) => m.name)]} size={28} />
+              <T v="small" style={{ flex: 1 }}>Juntos este mes: {members.reduce((a, m) => a + m.marks.filter((d) => d.startsWith(monthKey(t))).length, 0)} {h.unit === 'km' ? 'salidas' : 'veces'}</T>
+            </View>
+          </Card>
+        )}
+
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Card style={{ flex: 1 }}>
+            <T v="small">En {monthName(monthKey(t))}</T>
+            <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 28, letterSpacing: -1, color: C.hueso, marginTop: 6 }}>{month.pct}<T v="sec"> %</T></T>
+            <T v="small">{month.done} de {month.expected} previstas</T>
+          </Card>
+          {h.unit ? (
+            <Card style={{ flex: 1 }}>
+              <T v="small">Tu dato este mes</T>
+              <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 28, letterSpacing: -1, color: C.hueso, marginTop: 6 }}>{fmt(month.valueSum)}<T v="sec"> {h.unit}</T></T>
+              <T v="small">{month.done} sesiones</T>
+            </Card>
+          ) : (
+            <Card style={{ flex: 1 }}>
+              <T v="small">Esta semana</T>
+              <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 28, letterSpacing: -1, color: C.hueso, marginTop: 6 }}>{weekCount(s.marks, h, t)}<T v="sec"> de {h.freq.kind === 'weekly' ? h.freq.times : 7}</T></T>
+              <T v="small">{h.freq.kind === 'weekly' ? 'veces' : 'días'}</T>
+            </Card>
+          )}
+        </View>
+
+        {h.unit && (
+          <Card>
+            <T v="small">{h.unit} por semana · últimas 8 semanas</T>
+            <Svg width="100%" height={H + 8} viewBox={`-6 -4 ${W + 12} ${H + 8}`} style={{ marginTop: 8 }}>
+              <Polyline points={pts} fill="none" stroke={color.a} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+              <Circle cx={W} cy={H - (weekly[7] / max) * (H - 8) - 4} r={5} fill={color.a} />
+            </Svg>
+          </Card>
+        )}
+
+        <T v="h2" style={{ fontSize: 18, marginTop: 6 }}>Últimas veces</T>
+        {all.length === 0 ? <T v="sec">Todavía nada. La primera cuenta igual que las demás.</T> : all.slice(0, 6).map((m) => (
+          <View key={m.date} style={{ flexDirection: 'row', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.elevado }}>
+            <T v="sec" style={{ width: 120 }}>{longDate(m.date).split(',')[0].slice(0, 3).toLowerCase()} {shortDate(m.date)}</T>
+            <View style={{ flex: 1 }}>
+              <T v="body">{m.value != null ? `${fmt(m.value)} ${h.unit ?? ''}` : 'Hecho'}</T>
+              {m.note ? <T v="small">{m.note}</T> : null}
+            </View>
+          </View>
+        ))}
+
+        {confirmDel ? (
+          <Card style={{ gap: 10, marginTop: 10 }}>
+            <T v="body">¿Borrar «{h.name}» y todas sus marcas? No se puede deshacer.</T>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Btn title="Cancelar" kind="ghost" onPress={() => setConfirmDel(false)} style={{ flex: 1 }} />
+              <Btn title="Borrar" kind="danger" onPress={() => { remove('habit', h.id); nav.back(); }} style={{ flex: 1 }} />
+            </View>
+          </Card>
+        ) : (
+          <Btn title="Borrar hábito" kind="ghost" onPress={() => setConfirmDel(true)} style={{ marginTop: 10 }} />
+        )}
+      </ScrollView>
+
+      <View style={{ position: 'absolute', left: 22, right: 22, bottom: 28 }}>
+        <Btn title={done ? 'Hecho hoy · desmarcar' : 'Marcar hoy'} kind={done ? 'secondary' : 'primary'}
+          onPress={() => { const now = toggleMark(h.id); if (now && h.unit) setSheet(h); else if (now) nav.toast(`${h.name}. Hecho.`); }} />
+      </View>
+      <MarkSheet habit={sheet} onClose={() => setSheet(null)} />
+      <Sheet visible={invite} onClose={() => setInvite(false)}>
+        <T v="h2" style={{ fontSize: 24 }}>Invitar a {h.name}</T>
+        <T v="body">Quien abra el enlace se une al grupo: cada uno marca lo suyo y veis quién lo ha hecho esa semana. Sin chat y sin ranking.</T>
+        <Card><T v="body" selectable style={{ fontFamily: Platform.OS === 'web' ? 'monospace' : undefined }}>tesela.app/i/{h.id}-{h.createdAt.replace(/-/g, '').slice(2)}</T></Card>
+        <T v="small">En esta versión de prueba lo compartido es de ejemplo: las invitaciones reales funcionarán cuando la app tenga servidor y cuentas.</T>
+        <Btn title="Entendido" onPress={() => setInvite(false)} />
+      </Sheet>
+    </View>
+  );
+}

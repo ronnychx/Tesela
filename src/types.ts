@@ -1,0 +1,54 @@
+import { ColorKey } from './theme';
+
+export type Frequency = { kind: 'daily' } | { kind: 'weekly'; times: number };
+
+export type Member = { name: string; marks: string[] }; // otros miembros (ejemplo, sin servidor)
+
+export type Habit = {
+  id: string;
+  name: string;
+  color: ColorKey;
+  freq: Frequency;
+  unit?: string; // dato opcional: km, páginas, kg…
+  shared?: { members: Member[]; since: string };
+  createdAt: string;
+  archived?: boolean;
+};
+
+export type Mark = { habitId: string; date: string; value?: number; note?: string };
+
+export type Goal = {
+  id: string;
+  name: string;
+  color: ColorKey;
+  period: 'week' | 'month' | 'deadline';
+  target?: number; // meta numérica (3 libros, 20 km)
+  unit?: string;
+  deadline?: string; // para objetivos con fecha límite
+  createdAt: string;
+  archived?: boolean;
+};
+
+export type GoalEntry = { goalId: string; date: string; amount: number };
+
+export type Priority = { date: string; text: string; done: boolean };
+
+export type Settings = {
+  weekStart: 'lun' | 'dom';
+  reduceMotion: boolean;
+};
+
+export type State = {
+  v: 1;
+  name: string;
+  habits: Habit[];
+  marks: Mark[];
+  goals: Goal[];
+  entries: GoalEntry[];
+  priorities: Priority[];
+  demo: boolean;
+  settings: Settings;
+  onboarded: boolean;
+  focus?: string; // qué persigue (bienvenida)
+  obstacle?: string; // su mayor obstáculo (bienvenida)
+};

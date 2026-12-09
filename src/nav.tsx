@@ -1,0 +1,20 @@
+import React, { createContext, useContext } from 'react';
+
+export type Tab = 'hoy' | 'habitos' | 'recaps' | 'perfil';
+export type Route = { name: 'tabs' } | { name: 'habit'; id: string } | { name: 'goal'; id: string } | { name: 'ajustes' };
+
+type Nav = {
+  tab: Tab;
+  setTab: (t: Tab) => void;
+  push: (r: Route) => void;
+  back: () => void;
+  openCreate: (kind?: 'habit' | 'goal') => void;
+  toast: (msg: string) => void;
+};
+
+export const NavCtx = createContext<Nav | null>(null);
+export const useNav = () => {
+  const n = useContext(NavCtx);
+  if (!n) throw new Error('useNav fuera de NavCtx');
+  return n;
+};

@@ -1,0 +1,210 @@
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Goal, Habit, Mark, Settings, State } from './types';
+import { addDays, monthKey, setWeekStartPref, today, weekday } from './dates';
+
+const KEY = 'tesela:v1';
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+// Pseudoaleatorio estable para que los datos de ejemplo no cambien en cada carga.
+const rng = (seed: number) => () => {
+  seed = (seed * 9301 + 49297) % 233280;
+  return seed / 233280;
+};
+
+export const makeDemo = (): State => {
+  const t = today();
+  const start = addDays(t, -70);
+  const habits: Habit[] = [
+    { id: 'gym', name: 'Gym', color: 'ambar', freq: { kind: 'weekly', times: 3 }, createdAt: start },
+    {
+      id: 'run', name: 'Running', color: 'azul', freq: { kind: 'weekly', times: 3 }, unit: 'km', createdAt: start,
+      shared: { since: addDays(t, -40), members: [{ name: 'Marta', marks: [] }, { name: 'Leo', marks: [] }] },
+    },
+    { id: 'leer', name: 'Leer', color: 'rosa', freq: { kind: 'daily' }, unit: 'páginas', createdAt: start },
+    { id: 'med', name: 'Meditar', color: 'turquesa', freq: { kind: 'daily' }, createdAt: addDays(t, -30) },
+  ];
+  const r = rng(7);
+  const marks: Mark[] = [];
+  for (let i = 70; i >= 1; i--) {
+    const d = addDays(t, -i);
+    const wd = weekday(d);
+    if ([0, 2, 4].includes(wd) && r() > 0.15) marks.push({ habitId: 'gym', date: d });
+    if ([1, 3, 5].includes(wd) && r() > 0.25) marks.push({ habitId: 'run', date: d, value: Math.round((4 + r() * 4) * 10) / 10 });
+    if (r() > 0.3) marks.push({ habitId: 'leer', date: d, value: Math.round(15 + r() * 25) });
+    if (d >= addDays(t, -30) && r() > 0.35) marks.push({ habitId: 'med', date: d });
+  }
+  marks.push({ habitId: 'gym', date: t });
+  marks.push({ habitId: 'med', date: t });
+  const run = habits[1].shared!;
+  for (let i = 40; i >= 0; i--) {
+    const d = addDays(t, -i);
+    const wd = weekday(d);
+    if ([0, 2, 5].includes(wd) && r() > 0.2) run.members[0].marks.push(d);
+    if ([1, 4].includes(wd) && r() > 0.3) run.members[1].marks.push(d);
+  }
+  if (!run.members[0].marks.includes(t)) run.members[0].marks.push(t);
+
+  const goals: Goal[] = [
+    { id: 'libros', name: 'Leer 3 libros', color: 'rosa', period: 'month', target: 3, unit: 'libros', createdAt: start },
+    { id: 'hyrox', name: 'Hyrox', color: 'morado', period: 'deadline', deadline: addDays(t, 94), createdAt: addDays(t, -60) },
+    { id: 'posts', name: 'Publicar 3 posts', color: 'fucsia', period: 'week', target: 3, unit: 'posts', createdAt: start },
+  ];
+  const mk = monthKey(t);
+  const entries = [
+    { goalId: 'libros', date: `${mk}-01` > t ? t : `${mk}-01`, amount: 1 },
+    { goalId: 'posts', date: t, amount: 1 },
+  ];
+  return {
+    v: 1, name: 'Alex', habits, marks, goals, entries, demo: true, settings: { ...DEFAULT_SETTINGS }, onboarded: true,
+    priorities: [{ date: t, text: 'Enviar el presupuesto a la gestoría', done: false }],
+  };
+};
+
+export const DEFAULT_SETTINGS: Settings = { weekStart: 'lun', reduceMotion: false };
+
+export const emptyState = (name = ''): State => ({
+  v: 1, name, habits: [], marks: [], goals: [], entries: [], priorities: [], demo: false,
+  settings: { ...DEFAULT_SETTINGS }, onboarded: false,
+});
+
+// Completa campos que no existían en versiones anteriores de los datos.
+export const normalize = (raw: any): State => {
+  const base = emptyState();
+  const st: State = {
+    ...base,
+    ...raw,
+    habits: Array.isArray(raw?.habits) ? raw.habits : [],
+    marks: Array.isArray(raw?.marks) ? raw.marks : [],
+    goals: Array.isArray(raw?.goals) ? raw.goals : [],
+    entries: Array.isArray(raw?.entries) ? raw.entries : [],
+    priorities: Array.isArray(raw?.priorities) ? raw.priorities : [],
+    name: typeof raw?.name === 'string' ? raw.name : '',
+    settings: { ...DEFAULT_SETTINGS, ...(raw?.settings ?? {}) },
+  };
+  if (typeof raw?.onboarded !== 'boolean') st.onboarded = st.habits.length > 0 || st.goals.length > 0 || !!st.name;
+  return st;
+};
+
+// Valida una copia importada: tiene que parecer datos de Tesela.
+export const parseBackup = (text: string): State | null => {
+  try {
+    const raw = JSON.parse(text);
+    const data = raw?.app === 'tesela' ? raw.data : raw;
+    if (!data || !Array.isArray(data.habits) || !Array.isArray(data.marks)) return null;
+    return { ...normalize(data), demo: false, onboarded: true };
+  } catch {
+    return null;
+  }
+};
+export const makeBackup = (s: State) => JSON.stringify({ app: 'tesela', version: 1, exportedAt: new Date().toISOString(), data: s });
+
+// Quita lo que venía de ejemplo y conserva lo que haya creado la persona.
+const DEMO_HABITS = ['gym', 'run', 'leer', 'med'];
+const DEMO_GOALS = ['libros', 'hyrox', 'posts'];
+const DEMO_PRIORITY = 'Enviar el presupuesto a la gestoría';
+export const stripDemo = (st: State): State => ({
+  ...st,
+  demo: false,
+  name: st.name === 'Alex' ? '' : st.name,
+  habits: st.habits.filter((h) => !DEMO_HABITS.includes(h.id)),
+  marks: st.marks.filter((m) => !DEMO_HABITS.includes(m.habitId)),
+  goals: st.goals.filter((g) => !DEMO_GOALS.includes(g.id)),
+  entries: st.entries.filter((e) => !DEMO_GOALS.includes(e.goalId)),
+  priorities: st.priorities.filter((p) => p.text !== DEMO_PRIORITY),
+});
+
+type Ctx = {
+  s: State;
+  ready: boolean;
+  set: (fn: (s: State) => State) => void;
+  toggleMark: (habitId: string, date?: string) => boolean; // devuelve si queda marcado
+  saveMark: (habitId: string, date: string, value?: number, note?: string) => void;
+  setPriority: (text: string) => void;
+  togglePriority: () => void;
+  addHabit: (h: Omit<Habit, 'id' | 'createdAt'>) => void;
+  addGoal: (g: Omit<Goal, 'id' | 'createdAt'>) => void;
+  addEntry: (goalId: string, amount: number) => void;
+  remove: (kind: 'habit' | 'goal', id: string) => void;
+  reset: (demo: boolean) => void;
+  setSettings: (p: Partial<Settings>) => void;
+  replaceAll: (st: State) => void;
+};
+
+const StoreCtx = createContext<Ctx | null>(null);
+
+export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const [s, setS] = useState<State>(() => emptyState());
+  const [ready, setReady] = useState(false);
+  const loaded = useRef(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(KEY)
+      .then((raw) => {
+        if (raw) {
+          try { const st = normalize(JSON.parse(raw)); setS(st.demo ? stripDemo(st) : st); } catch { /* datos dañados: se empieza en vacío */ }
+        }
+      })
+      .catch(() => {})
+      .finally(() => { loaded.current = true; setReady(true); });
+    // Pide al navegador que no borre los datos aunque falte espacio.
+    try { (globalThis as any).navigator?.storage?.persist?.().catch?.(() => {}); } catch { /* sin soporte */ }
+  }, []);
+
+  setWeekStartPref(s.settings.weekStart);
+
+  useEffect(() => {
+    if (!loaded.current) return;
+    AsyncStorage.setItem(KEY, JSON.stringify(s)).catch(() => {});
+  }, [s]);
+
+  const api = useMemo<Ctx>(() => {
+    const set = (fn: (s: State) => State) => setS((prev) => fn(prev));
+    return {
+      s, ready, set,
+      toggleMark: (habitId, date = today()) => {
+        const exists = s.marks.some((m) => m.habitId === habitId && m.date === date);
+        set((p) => ({
+          ...p,
+          marks: exists
+            ? p.marks.filter((m) => !(m.habitId === habitId && m.date === date))
+            : [...p.marks, { habitId, date }],
+        }));
+        return !exists;
+      },
+      saveMark: (habitId, date, value, note) =>
+        set((p) => ({
+          ...p,
+          marks: [...p.marks.filter((m) => !(m.habitId === habitId && m.date === date)), { habitId, date, value, note }],
+        })),
+      setPriority: (text) =>
+        set((p) => ({
+          ...p,
+          priorities: [...p.priorities.filter((x) => x.date !== today()), ...(text.trim() ? [{ date: today(), text: text.trim(), done: false }] : [])],
+        })),
+      togglePriority: () =>
+        set((p) => ({ ...p, priorities: p.priorities.map((x) => (x.date === today() ? { ...x, done: !x.done } : x)) })),
+      addHabit: (h) => set((p) => ({ ...p, habits: [...p.habits, { ...h, id: uid(), createdAt: today() }] })),
+      addGoal: (g) => set((p) => ({ ...p, goals: [...p.goals, { ...g, id: uid(), createdAt: today() }] })),
+      addEntry: (goalId, amount) => set((p) => ({ ...p, entries: [...p.entries, { goalId, date: today(), amount }] })),
+      remove: (kind, id) =>
+        set((p) =>
+          kind === 'habit'
+            ? { ...p, habits: p.habits.filter((h) => h.id !== id), marks: p.marks.filter((m) => m.habitId !== id) }
+            : { ...p, goals: p.goals.filter((g) => g.id !== id), entries: p.entries.filter((e) => e.goalId !== id) },
+        ),
+      reset: (demo) => setS((p) => (demo ? { ...makeDemo(), settings: p.settings } : { ...emptyState(p.name), settings: p.settings, onboarded: true })),
+      setSettings: (patch) => set((p) => ({ ...p, settings: { ...p.settings, ...patch } })),
+      replaceAll: (st) => setS(st),
+    };
+  }, [s, ready]);
+
+  return <StoreCtx.Provider value={api}>{children}</StoreCtx.Provider>;
+}
+
+export const useStore = () => {
+  const c = useContext(StoreCtx);
+  if (!c) throw new Error('useStore fuera de StoreProvider');
+  return c;
+};

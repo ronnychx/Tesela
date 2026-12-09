@@ -1,0 +1,73 @@
+// Utilidades que solo tienen sentido en el navegador (PWA). En nativo no hacen nada.
+import { Platform } from 'react-native';
+
+const w: any = typeof window !== 'undefined' ? window : null;
+const isWeb = Platform.OS === 'web' && !!w;
+
+export const VERSION = 'beta 0.2';
+
+// ¿Está abierta como app instalada (pantalla de inicio)?
+export const isStandalone = () =>
+  isWeb && (w.matchMedia?.('(display-mode: standalone)').matches || w.navigator?.standalone === true);
+
+export const isIOS = () => isWeb && /iphone|ipad|ipod/i.test(w.navigator?.userAgent ?? '');
+export const inFrame = () => { try { return isWeb && w.top !== w.self; } catch { return true; } };
+
+// Android/Chrome ofrece instalar con su propio diálogo: guardamos el evento para lanzarlo desde Ajustes.
+let installEvt: any = null;
+const listeners = new Set<() => void>();
+if (isWeb) {
+  w.addEventListener?.('beforeinstallprompt', (e: any) => { e.preventDefault(); installEvt = e; listeners.forEach((f) => f()); });
+  w.addEventListener?.('appinstalled', () => { installEvt = null; listeners.forEach((f) => f()); });
+}
+export const canPromptInstall = () => !!installEvt;
+export const onInstallChange = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+export const promptInstall = async () => {
+  if (!installEvt) return false;
+  installEvt.prompt();
+  const r = await installEvt.userChoice.catch(() => null);
+  installEvt = null;
+  return r?.outcome === 'accepted';
+};
+
+// Service worker: permite abrirla sin conexión. No se registra dentro de un iframe (vista previa).
+export const registerSW = () => {
+  if (!isWeb || inFrame() || !('serviceWorker' in w.navigator) || w.location.protocol !== 'https:') return;
+  w.addEventListener('load', () => { w.navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {}); });
+};
+
+// Quita la pantalla de arranque estática del HTML.
+export const removeBoot = () => { if (isWeb) w.document.getElementById('boot')?.remove(); };
+
+// Copia de seguridad: compartir como archivo (iPhone) o descargar.
+export const saveFile = async (name: string, text: string): Promise<'shared' | 'downloaded' | 'cancelled' | 'error'> => {
+  if (!isWeb) return 'error';
+  try {
+    const file = new w.File([text], name, { type: 'application/json' });
+    if (w.navigator.canShare?.({ files: [file] })) {
+      try { await w.navigator.share({ files: [file], title: 'Copia de Tesela' }); return 'shared'; } catch (e: any) {
+        if (e?.name === 'AbortError') return 'cancelled';
+      }
+    }
+    const url = w.URL.createObjectURL(new w.Blob([text], { type: 'application/json' }));
+    const a = w.document.createElement('a');
+    a.href = url; a.download = name; w.document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => w.URL.revokeObjectURL(url), 4000);
+    return 'downloaded';
+  } catch {
+    return 'error';
+  }
+};
+
+export const pickTextFile = (): Promise<string | null> => new Promise((resolve) => {
+  if (!isWeb) return resolve(null);
+  const i = w.document.createElement('input');
+  i.type = 'file';
+  i.accept = 'application/json,.json';
+  i.onchange = () => {
+    const f = i.files?.[0];
+    if (!f) return resolve(null);
+    f.text().then(resolve, () => resolve(null));
+  };
+  i.click();
+});
