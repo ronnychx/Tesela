@@ -109,7 +109,7 @@ export default function HabitDetail({ id }: { id: string }) {
           <Card style={{ flex: 1 }}>
             <T v="small">En {monthName(monthKey(t))}</T>
             <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 28, letterSpacing: -1, color: C.hueso, marginTop: 6 }}>{month.done}<T v="sec"> {month.done === 1 ? 'vez' : 'veces'}</T></T>
-            <T v="small">de {month.expected} que te propusiste</T>
+            <T v="small">de {month.target} que te propusiste este mes</T>
           </Card>
           {h.unit ? (
             <Card style={{ flex: 1 }}>

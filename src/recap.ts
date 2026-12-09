@@ -1,7 +1,7 @@
 // Cálculos de los recaps (mes y semana), contados en palabras y sin porcentajes.
 import { Goal, GoalEntry, Habit, Mark, Priority } from './types';
 import { addDays, monthDays, monthKey, monthName, prevMonth, today, weekDays, weekStart } from './dates';
-import { daysLeft, expected, goalProgress, marksOf } from './stats';
+import { daysLeft, goalProgress, marksOf, periodTarget } from './stats';
 
 const fmt = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 const veces = (n: number) => `${n} ${n === 1 ? 'vez' : 'veces'}`;
@@ -60,7 +60,7 @@ function recap(habits: Habit[], marks: Mark[], goals: Goal[], entries: GoalEntry
       done: ms.length,
       prevDone: marksOf(marks, h.id).filter((m) => prevSet.has(m.date)).length,
       valueSum: ms.reduce((a, m) => a + (m.value ?? 0), 0),
-      expected: expected(h, P.days),
+      expected: periodTarget(h, P.days),
     };
   }).sort((a, b) => b.done - a.done);
 
@@ -77,7 +77,7 @@ function recap(habits: Habit[], marks: Mark[], goals: Goal[], entries: GoalEntry
     return { habit: h, done: r.done, big: h.name, rest: veces(r.done), small };
   });
 
-  // Bonsái: lo hecho sobre lo que te propusiste. Lleno = todo lo previsto.
+  // Bonsái: lo hecho sobre lo que te propusiste para todo el periodo. Lleno = objetivo cumplido.
   const expectedTotal = rows.reduce((a, r) => a + r.expected, 0);
   const fill = expectedTotal
     ? rows.filter((r) => r.done > 0).map((r) => ({ habit: r.h, share: Math.min(r.done, r.expected) / expectedTotal }))

@@ -27,9 +27,20 @@ export const expected = (h: Habit, days: string[]) => {
   return Math.max(1, Math.round((h.freq.times * act.length) / 7));
 };
 
+// Lo que te propusiste para todo el periodo (semana o mes), contando desde que existe el hábito.
+// No se recorta a hoy: el bonsái y los recaps se llenan a medida que avanza el periodo.
+export const periodTarget = (h: Habit, days: string[]) => {
+  const n = days.filter((d) => d >= h.createdAt).length;
+  if (!n) return 0;
+  if (h.freq.kind === 'daily') return n;
+  if (days.length <= 7) return h.freq.times; // en la semana, «2 veces por semana» son 2 aunque lo crearas a mitad
+  return Math.max(1, Math.round((h.freq.times * n) / 7));
+};
+
 export type HabitMonth = {
   done: number;
   expected: number;
+  target: number; // lo propuesto para el mes entero
   pct: number;
   valueSum: number;
   prevDone: number;
@@ -48,6 +59,7 @@ export const habitMonth = (marks: Mark[], h: Habit, key: string): HabitMonth => 
   return {
     done: ms.length,
     expected: exp,
+    target: periodTarget(h, days),
     pct: exp ? Math.min(100, Math.round((ms.length / exp) * 100)) : 0,
     valueSum: ms.reduce((s, m) => s + (m.value ?? 0), 0),
     prevDone: marksOf(marks, h.id).filter((m) => prevSet.has(m.date)).length,
