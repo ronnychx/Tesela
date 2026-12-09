@@ -120,9 +120,10 @@ export default function Recaps() {
                     <View key={l.habit.id} style={{ flexDirection: 'row', gap: 9 }}>
                       <View style={{ paddingTop: 7 }}><Dot color={l.habit.color} size={7} /></View>
                       <View style={{ flex: 1 }}>
-                        <T numberOfLines={1} style={{ fontSize: 14, color: C.texto2 }}>
-                          <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 18, letterSpacing: -0.6, color: C.hueso }}>{l.big}</T>{'  '}{l.rest}
-                        </T>
+                        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                          <T numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.display, fontWeight: '800', fontSize: 19, letterSpacing: -0.6, color: C.hueso }}>{l.big}</T>
+                          <T style={{ fontSize: 14, color: '#c9c6be' }}>{l.rest}</T>
+                        </View>
                         {!!l.small && <T v="small" style={{ fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>{l.small}</T>}
                       </View>
                     </View>

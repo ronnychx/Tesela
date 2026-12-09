@@ -55,15 +55,15 @@ export function monthRecap(
   const rows = habits.map((h) => ({ h, m: habitMonth(marks, h, key) })).sort((a, b) => b.m.done - a.m.done);
   const lines: HabitLine[] = rows.map(({ h, m }) => {
     const withValue = !!h.unit && m.valueSum > 0;
-    const big = withValue ? `${fmt(m.valueSum)} ${h.unit}` : veces(m.done);
     const diff = m.done - m.prevDone;
     const isNew = h.createdAt.slice(0, 7) === key;
     let small = '';
     if (isNew && m.done > 0) small = 'primer mes';
     else if (m.prevDone > 0 && diff > 0) small = `${diff} más ${cmp}`;
     else if (m.prevDone > 0 && diff === 0) small = `igual ${cmp}`;
-    if (withValue) small = `en ${m.done} ${m.done === 1 ? 'día' : 'días'}${small ? ` · ${small}` : ''}`;
-    return { habit: h, done: m.done, big, rest: h.name, small };
+    // El dato (páginas, km…) solo aparece si lo has apuntado, y en segundo plano.
+    if (withValue) small = `${fmt(m.valueSum)} ${h.unit}${small ? ` · ${small}` : ''}`;
+    return { habit: h, done: m.done, big: h.name, rest: veces(m.done), small };
   });
 
   // Bonsái: lo hecho sobre lo que te propusiste en el mes. Lleno = todo lo previsto.
