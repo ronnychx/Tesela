@@ -1,8 +1,9 @@
 // El logo de Tesela como gráfico: se llena desde la maceta con los colores de cada hábito.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Image, Platform } from 'react-native';
 import { Habit } from './types';
 import { C, grad } from './theme';
+import { EASE, WEB_ANIM, anim } from './motion';
 
 const RATIO = 703 / 844;
 
@@ -46,6 +47,8 @@ const injectStyle = () => {
   document.head.appendChild(el);
 };
 
+const RISE = 1300; // lo que tarda en subir la franja de un hábito recién marcado
+const pct = (x: number) => `${(x * 100).toFixed(2)}%`;
 const START = 380; // espera a que termine la entrada de la pantalla
 // Tarda entre 1,5 s (casi vacío) y 2,2 s (lleno), para que se vea subir aunque el mes vaya flojo.
 const fillTime = (sum: number) => 1500 + 700 * Math.min(1, sum);
@@ -67,6 +70,28 @@ export default function Bonsai({ fill, width, instant, reduce, gold }: Props) {
     const id2 = setTimeout(() => alive && setLit(true), reduce ? 0 : START + fillTime(sum) + 150);
     return () => { alive = false; clearTimeout(id); clearTimeout(id2); };
   }, []);
+
+  // Después del primer llenado: al marcar, la franja nueva sube despacio desde abajo, como agua;
+  // al desmarcar, se vacía en vez de desaparecer de golpe.
+  const els = useRef<Record<string, HTMLElement | null>>({});
+  const prev = useRef<Record<string, { habit: Habit; share: number }>>({});
+  const [ghosts, setGhosts] = useState<{ habit: Habit; share: number }[]>([]);
+  const sig = fill.map((f) => `${f.habit.id}:${f.share.toFixed(4)}`).join('|');
+  useLayoutEffect(() => {
+    const now: Record<string, { habit: Habit; share: number }> = {};
+    fill.forEach((f) => { now[f.habit.id] = f; });
+    if (lit && !reduce && !instant && WEB_ANIM) {
+      fill.forEach((f) => {
+        const before = prev.current[f.habit.id];
+        const el = els.current[f.habit.id];
+        if (!before) anim(el, [{ height: '0%' }, { height: pct(f.share) }], { duration: RISE, easing: 'cubic-bezier(.45,.05,.35,1)' });
+        else if (Math.abs(before.share - f.share) > 1e-4) anim(el, [{ height: pct(before.share) }, { height: pct(f.share) }], { duration: 900, easing: EASE });
+      });
+      const gone = Object.values(prev.current).filter((p) => !now[p.habit.id]);
+      if (gone.length) setGhosts((g) => [...g.filter((x) => !now[x.habit.id]), ...gone]);
+    }
+    prev.current = now;
+  }, [sig, lit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (Platform.OS !== 'web') {
     return <Image source={{ uri: './tree.png' }} style={{ width, height, opacity: 0.9 }} resizeMode="contain" />;
@@ -92,24 +117,36 @@ export default function Bonsai({ fill, width, instant, reduce, gold }: Props) {
       },
     },
     // Se llena desde la maceta hacia arriba, una franja detrás de otra, como si subiera el agua.
-    fill.map((f, i) => {
+    [...fill.map((f, i) => {
       const T = fillTime(total);
       const before = total ? fill.slice(0, i).reduce((a, x) => a + x.share, 0) / total : 0;
       const last = i === fill.length - 1;
       const dur = total ? (f.share / total) * T : 0;
       return React.createElement('div', {
         key: f.habit.id,
+        ref: (el: HTMLElement | null) => { els.current[f.habit.id] = el; },
         style: {
-          height: grown || instant ? `${(f.share * 100).toFixed(2)}%` : "0%",
+          height: grown || instant ? pct(f.share) : '0%',
           background: grad(f.habit.color, 90),
           flex: 'none',
-          // Primero se llena franja a franja; después, cada cambio (marcar un hábito) sube enseguida.
-          transition: instant || reduce ? 'none'
-            : lit ? 'height 650ms cubic-bezier(.2,.8,.2,1)'
+          // Primer llenado franja a franja (CSS); los cambios posteriores van con anim() arriba.
+          transition: instant || reduce || lit ? 'none'
             : `height ${dur}ms ${last ? 'cubic-bezier(.2,.7,.3,1)' : 'linear'} ${Math.round(before * T)}ms`,
         },
       });
     }),
+    // Franjas que se vacían al desmarcar
+    ...ghosts.map((g) => React.createElement('div', {
+      key: `ghost-${g.habit.id}`,
+      ref: (el: HTMLElement | null) => {
+        if (!el || el.dataset.out) return;
+        el.dataset.out = '1';
+        const a = anim(el, [{ height: pct(g.share) }, { height: '0%' }], { duration: 700, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+        const done = () => setGhosts((list) => list.filter((x) => x !== g));
+        if (a) a.onfinish = done; else done();
+      },
+      style: { height: '0%', background: grad(g.habit.color, 90), flex: 'none' },
+    }))],
   );
   if (!gold) return tree;
   return React.createElement('div', {
