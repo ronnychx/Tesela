@@ -2,6 +2,15 @@
 // Al publicar una versión: sube VERSION en web.ts y añade su entrada arriba del todo.
 export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
   {
+    v: 'beta 0.7',
+    fecha: '9 dic 2026',
+    items: [
+      'Animaciones más fluidas en toda la app, también al abrir pantallas y al marcar.',
+      'Nuevas animaciones: las pestañas de Hoy se deslizan, el recap entra al cambiar de mes o semana y los detalles aparecen por partes.',
+      'En Perfil, tus números cuentan hacia arriba.',
+    ],
+  },
+  {
     v: 'beta 0.6',
     fecha: '9 dic 2026',
     items: [
