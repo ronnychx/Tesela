@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useStore } from '../store';
+import { Stagger } from '../motion';
 import { useNav } from '../nav';
 import { BackIcon, Bar, Btn, Card, Dot, Field, Segments, T } from '../ui';
 import { C, F } from '../theme';
@@ -32,6 +33,7 @@ export default function GoalDetail({ id }: { id: string }) {
 
   return (
     <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 44, paddingBottom: 60, gap: 12 }}>
+        <Stagger>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Pressable onPress={nav.back} accessibilityLabel="Volver" style={{ width: 44, height: 44, marginLeft: -10, alignItems: 'center', justifyContent: 'center' }}><BackIcon /></Pressable>
         <Btn title="Editar" kind="secondary" onPress={() => nav.openEdit('goal', g.id)} small />
@@ -108,6 +110,7 @@ export default function GoalDetail({ id }: { id: string }) {
       ) : (
         <Btn title="Borrar objetivo" kind="ghost" onPress={() => setConfirmDel(true)} style={{ marginTop: 10 }} />
       )}
-    </ScrollView>
+            </Stagger>
+      </ScrollView>
   );
 }

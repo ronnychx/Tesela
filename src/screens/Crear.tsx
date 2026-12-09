@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useStore } from '../store';
+import { Enter } from '../motion';
 import { useNav } from '../nav';
 import { Btn, Chip, Field, Grad, Sheet, T } from '../ui';
 import { C, COLOR_KEYS, ColorKey, PALETTE } from '../theme';
@@ -103,6 +104,7 @@ export default function Crear({ open, initial, editId, onClose }: { open: boolea
         </View>
       </View>
 
+      <Enter key={kind} dx={kind === 'habit' ? -16 : 16} dy={0} duration={260} style={{ gap: 14 }}>
       {kind === 'habit' ? (
         <>
           <View style={{ gap: 8 }}>
@@ -112,11 +114,13 @@ export default function Crear({ open, initial, editId, onClose }: { open: boolea
               <Chip label="Veces por semana" active={!daily} onPress={() => setDaily(false)} />
             </View>
             {!daily && (
+              <Enter dy={-6} duration={240}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 }}>
                 <Btn title="−" kind="secondary" onPress={() => setTimes((x) => Math.max(1, x - 1))} style={{ width: 52, paddingHorizontal: 0 }} />
-                <T v="h2">{times} {times === 1 ? 'vez' : 'veces'} por semana</T>
+                <Enter key={times} dy={0} scale={0.9} duration={220} style={{ flex: 1, alignItems: 'center' }}><T v="h2">{times} {times === 1 ? 'vez' : 'veces'} por semana</T></Enter>
                 <Btn title="+" kind="secondary" onPress={() => setTimes((x) => Math.min(6, x + 1))} style={{ width: 52, paddingHorizontal: 0 }} />
               </View>
+              </Enter>
             )}
           </View>
           <Field label="Dato que quieres apuntar (opcional): km, páginas, min…" value={unit} onChangeText={setUnit} placeholder="Sin dato" />
@@ -132,8 +136,8 @@ export default function Crear({ open, initial, editId, onClose }: { open: boolea
             </View>
           </View>
           {period === 'deadline' && (
-            <Field label="Fecha (dd/mm/aaaa)" value={date} onChangeText={(v) => { setDate(v); setErr(''); }}
-              placeholder={addDays(today(), 90).split('-').reverse().join('/')} keyboardType="numbers-and-punctuation" />
+            <Enter dy={-6} duration={240}><Field label="Fecha (dd/mm/aaaa)" value={date} onChangeText={(v) => { setDate(v); setErr(''); }}
+              placeholder={addDays(today(), 90).split('-').reverse().join('/')} keyboardType="numbers-and-punctuation" /></Enter>
           )}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1 }}>
@@ -145,8 +149,9 @@ export default function Crear({ open, initial, editId, onClose }: { open: boolea
           </View>
         </>
       )}
+      </Enter>
 
-      {err ? <T v="small" style={{ color: C.error }}>{err}</T> : null}
+      {err ? <Enter key={err} dx={8} dy={0} duration={260}><T v="small" style={{ color: C.error }}>{err}</T></Enter> : null}
       {editing && kind === 'habit' ? <T v="small">Tus marcas se quedan como están; los cambios cuentan desde hoy.</T> : null}
       <Btn title={editing ? 'Guardar cambios' : 'Crear'} onPress={save} style={{ marginTop: 4 }} />
     </Sheet>

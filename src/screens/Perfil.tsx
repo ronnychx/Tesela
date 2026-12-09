@@ -5,7 +5,7 @@ import { useStore } from '../store';
 import { useNav } from '../nav';
 import { Btn, Card, Grad, Group, Row, Sheet, T } from '../ui';
 import { C, F } from '../theme';
-import { Enter, Press } from '../motion';
+import { Enter, Press, CountUp } from '../motion';
 import { monthKey, shortDate, today } from '../dates';
 import { pickAvatar, VERSION } from '../web';
 import { InstallInfo, useInstall } from './Instalar';
@@ -84,7 +84,7 @@ export default function Perfil() {
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {[[s.marks.length, 'marcas'], [thisMonth, 'este mes'], [s.habits.length + s.goals.length, 'en marcha']].map(([n, l]) => (
             <Card key={String(l)} style={{ flex: 1 }}>
-              <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 26, color: C.hueso }}>{n}</T>
+              <CountUp value={Number(n)} style={{ fontFamily: F.display, fontWeight: '800', fontSize: 26, color: C.hueso }} />
               <T v="small">{l}</T>
             </Card>
           ))}

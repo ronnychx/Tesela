@@ -6,7 +6,7 @@ import { C, F, PALETTE } from '../theme';
 import { monthKey, monthName, prevMonth, shortDate, today, weekDays } from '../dates';
 import { monthRecap, weekRecap } from '../recap';
 import { ColorKey } from '../theme';
-import { useMotion } from '../motion';
+import { Enter, Press, useMotion } from '../motion';
 import Bonsai from '../Bonsai';
 import { composeStory } from '../story';
 import { isIOS } from '../web';
@@ -105,7 +105,7 @@ export default function Recaps() {
             <T v="sec">Crea tus hábitos y márcalos cada día. Aquí verás tu semana y, a fin de mes, el recap de cómo lo has hecho.</T>
           </View>
         ) : (
-        <View style={{ alignItems: 'center' }}>
+        <Enter key={`${mode}-${key}`} dy={14} duration={340} scale={0.98} style={{ alignItems: 'center' }}>
           <View style={{ width: W * sc, height: H * sc }}>
           <View ref={ref} collapsable={false} style={{ width: W, height: H, backgroundColor: C.negro, borderRadius: 24, overflow: 'hidden', padding: 26, borderWidth: 1, borderColor: C.borde, marginLeft: (W * sc - W) / 2, marginTop: (H * sc - H) / 2, transform: [{ scale: sc }] }}>
             {top && <Glow color={PALETTE[top.color].a} size={360} style={{ top: -60, left: W / 2 - 180 }} />}
@@ -167,7 +167,7 @@ export default function Recaps() {
             </View>
           </View>
           </View>
-        </View>
+        </Enter>
 
         )}
         {allHabits.length > 0 && (
@@ -179,11 +179,11 @@ export default function Recaps() {
                 {pickable.map((it) => {
                   const on = !hidden.has(it.id);
                   return (
-                    <Pressable key={it.id} onPress={() => toggle(it.id)} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={`${it.name}: ${on ? 'sale en el recap' : 'oculto'}`}
+                    <Press key={it.id} onPress={() => toggle(it.id)} scaleTo={0.92} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={`${it.name}: ${on ? 'sale en el recap' : 'oculto'}`}
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: on ? C.borde : C.elevado, backgroundColor: on ? C.tarjeta : 'transparent', opacity: on ? 1 : 0.45 }}>
                       <Dot color={it.color} size={8} />
                       <T v="small" style={{ fontSize: 13, color: on ? C.hueso : C.texto2, textDecorationLine: on ? 'none' : 'line-through' }}>{it.name}</T>
-                    </Pressable>
+                    </Press>
                   );
                 })}
               </View>
@@ -199,7 +199,9 @@ export default function Recaps() {
             <T v="body" style={{ textAlign: 'center' }}>No se ha podido crear la imagen. Haz una captura de pantalla del recap.</T>
           ) : img ? (
             <>
-              <Image source={{ uri: img }} style={{ width: 270, height: 480, borderRadius: 16 }} accessibilityLabel="Tu recap para stories" />
+              <Enter dy={24} scale={0.9} duration={420}>
+                <Image source={{ uri: img }} style={{ width: 270, height: 480, borderRadius: 16 }} accessibilityLabel="Tu recap para stories" />
+              </Enter>
               <T v="small" style={{ textAlign: 'center' }}>Mantén pulsada la imagen para guardarla, o compártela.</T>
               <Btn title="Compartir" onPress={share} style={{ alignSelf: 'stretch' }} />
             </>

@@ -17,7 +17,7 @@ import Bienvenida from './src/screens/Bienvenida';
 import Splash from './src/screens/Splash';
 import Cuenta from './src/screens/Cuenta';
 import NovedadesSheet from './src/screens/Novedades';
-import { EASE_OUT, Enter, Press, useMotion } from './src/motion';
+import { EASE, EASE_OUT, Enter, Press, SPRING, WEB_ANIM, anim, useMotion } from './src/motion';
 import { useSync } from './src/cloud';
 import { Btn, Sheet, T } from './src/ui';
 import { applyUpdate, isUpdateReady, onUpdateReady, registerSW, VERSION } from './src/web';
@@ -52,14 +52,28 @@ function Shell() {
   const fade = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const toastRef = useRef<any>(null);
+  const toastAnim = useRef<Animation | null>(null);
   const toast = useCallback((m: string) => {
     setMsg(m);
+    if (WEB_ANIM) {
+      // entra con un pequeño rebote, se queda y se va; todo lo mueve el navegador
+      toastAnim.current?.cancel();
+      toastAnim.current = reduce
+        ? anim(toastRef.current, [{ opacity: 1 }, { opacity: 1, offset: 0.95 }, { opacity: 0 }], { duration: 2900, fill: 'forwards' })
+        : anim(toastRef.current, [
+          { opacity: 0, transform: 'translateY(18px) scale(.96)' },
+          { opacity: 1, transform: 'translateY(0) scale(1)', offset: 0.1 },
+          { opacity: 1, transform: 'translateY(0) scale(1)', offset: 0.92 },
+          { opacity: 0, transform: 'translateY(8px) scale(.98)' }], { duration: 3000, easing: 'linear', fill: 'forwards' });
+      return;
+    }
     fade.stopAnimation();
     fade.setValue(0);
     Animated.spring(fade, { toValue: 1, damping: 18, stiffness: 260, useNativeDriver: nd }).start();
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => Animated.timing(fade, { toValue: 0, duration: 220, easing: EASE_OUT, useNativeDriver: nd }).start(), 2600);
-  }, [fade, nd]);
+  }, [fade, nd, reduce]);
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
@@ -114,9 +128,15 @@ function Shell() {
               {(['recaps', 'perfil'] as Tab[]).map((t) => <TabBtn key={t} t={t} active={tab === t} onPress={() => nav.setTab(t)} />)}
             </View>
           )}
-          <Animated.View pointerEvents="none" style={[st.toast, wide && { bottom: 28, left: '50%' as any, right: 'auto' as any, width: 420, marginLeft: -210 }, { opacity: fade.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 18, 0] }) }, { scale: fade.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 1 : 0.96, 1] }) }] }]}>
-            <Text style={st.toastText}>{msg}</Text>
-          </Animated.View>
+          {WEB_ANIM ? (
+            <View ref={toastRef} pointerEvents="none" style={[st.toast, wide && { bottom: 28, left: '50%' as any, right: 'auto' as any, width: 420, marginLeft: -210 }, { opacity: 0 }]}>
+              <Text style={st.toastText}>{msg}</Text>
+            </View>
+          ) : (
+            <Animated.View pointerEvents="none" style={[st.toast, wide && { bottom: 28, left: '50%' as any, right: 'auto' as any, width: 420, marginLeft: -210 }, { opacity: fade.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 18, 0] }) }, { scale: fade.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 1 : 0.96, 1] }) }] }]}>
+              <Text style={st.toastText}>{msg}</Text>
+            </Animated.View>
+          )}
           <Crear open={create.open} initial={create.kind} editId={create.editId} onClose={() => setCreate((c) => ({ ...c, open: false }))} />
           {update && !splash ? <UpdateBanner /> : null}
           <Sheet visible={showBeta} onClose={() => set((p) => ({ ...p, betaPending: false }))}>
@@ -183,17 +203,38 @@ function TabBtn({ t, active, onPress }: { t: Tab; active: boolean; onPress: () =
   const color = active ? C.hueso : C.texto2;
   const { reduce, nd } = useMotion();
   const a = useRef(new Animated.Value(active ? 1 : 0)).current;
+  const ico = useRef<any>(null);
+  const dot = useRef<any>(null);
+  const first = useRef(true);
+  React.useLayoutEffect(() => {
+    if (!WEB_ANIM) return;
+    if (first.current) { first.current = false; return; }
+    if (reduce) return;
+    if (active) {
+      anim(ico.current, [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-3px) scale(1.16)', offset: 0.45 }, { transform: 'translateY(-2px) scale(1.08)' }], { duration: 380, easing: EASE });
+      anim(dot.current, [{ opacity: 0, transform: 'scale(0)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 360, easing: SPRING });
+    } else {
+      anim(ico.current, [{ transform: 'translateY(-2px) scale(1.08)' }, { transform: 'none' }], { duration: 240, easing: EASE });
+    }
+  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    if (WEB_ANIM) return;
     if (reduce) { a.setValue(active ? 1 : 0); return; }
     Animated.spring(a, { toValue: active ? 1 : 0, friction: 6, tension: 180, useNativeDriver: nd }).start();
   }, [active, reduce]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={LABEL[t]} style={st.tab}>
-      <Animated.View style={{ transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [0, -2] }) }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] }}>
-        {icon(t, color)}
-      </Animated.View>
+      {WEB_ANIM ? (
+        <View ref={ico} style={{ transform: active ? [{ translateY: -2 }, { scale: 1.08 }] : [] }}>{icon(t, color)}</View>
+      ) : (
+        <Animated.View style={{ transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [0, -2] }) }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] }}>
+          {icon(t, color)}
+        </Animated.View>
+      )}
       <Text style={{ color, fontFamily: F.texto, fontSize: 11, marginTop: 4 }}>{LABEL[t]}</Text>
-      <Animated.View style={[st.tabDot, { opacity: a, transform: [{ scale: a }] }]} />
+      {WEB_ANIM
+        ? <View ref={dot} style={[st.tabDot, { opacity: active ? 1 : 0 }]} />
+        : <Animated.View style={[st.tabDot, { opacity: a, transform: [{ scale: a }] }]} />}
     </Pressable>
   );
 }

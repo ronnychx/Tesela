@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Animated, Easing, Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextProps, TextStyle, useWindowDimensions, View, ViewStyle,
 } from 'react-native';
-import { EASE_OUT, Press, useMotion } from './motion';
+import { EASE, EASE_OUT, Press, SPRING, WEB_ANIM, anim, useMotion } from './motion';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop, Circle } from 'react-native-svg';
 import { C, ColorKey, F, PALETTE } from './theme';
 
@@ -79,8 +79,20 @@ export function CheckCircle({ color, done, onPress, label, dark }: { color: Colo
   const pop = useRef(new Animated.Value(1)).current;
   const burst = useRef(new Animated.Value(1)).current;
   const prev = useRef(done);
-  useEffect(() => {
-    if (done && !prev.current && !reduce) {
+  const popRef = useRef<any>(null);
+  const burstRef = useRef<any>(null);
+  const emptyRef = useRef<any>(null);
+  useLayoutEffect(() => {
+    if (WEB_ANIM && !reduce && done !== prev.current) {
+      if (done) {
+        // rebote del círculo y onda que se expande
+        anim(popRef.current, [{ transform: 'scale(.5)' }, { transform: 'scale(1.14)', offset: 0.55 }, { transform: 'scale(1)' }], { duration: 440, easing: EASE });
+        anim(burstRef.current, [{ opacity: 0.75, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(2.2)' }], { duration: 600, easing: EASE });
+      } else {
+        anim(emptyRef.current, [{ transform: 'scale(.8)', opacity: 0.4 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: SPRING });
+      }
+    }
+    if (!WEB_ANIM && done && !prev.current && !reduce) {
       pop.setValue(0.55);
       Animated.spring(pop, { toValue: 1, friction: 4, tension: 170, useNativeDriver: nd }).start();
       burst.setValue(0);
@@ -88,49 +100,75 @@ export function CheckCircle({ color, done, onPress, label, dark }: { color: Colo
     }
     prev.current = done;
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fill = (
+    <>
+      {color === 'negro'
+        ? <View style={[StyleSheet.absoluteFill, { backgroundColor: C.negro, borderRadius: 999 }]} />
+        : <Grad color={color} w={28} h={28} r={14} style={StyleSheet.absoluteFill} />}
+      <CheckIcon color={color === 'negro' ? C.crema : C.negro} />
+    </>
+  );
   return (
     <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} scaleTo={0.88} style={s.tap}>
-      <Animated.View pointerEvents="none" style={[s.circle, s.burst, { borderColor: ring,
-        opacity: burst.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }),
-        transform: [{ scale: burst.interpolate({ inputRange: [0, 1], outputRange: [1, 2.1] }) }] }]} />
+      {WEB_ANIM
+        ? <View ref={burstRef} pointerEvents="none" style={[s.circle, s.burst, { borderColor: ring, opacity: 0 }]} />
+        : <Animated.View pointerEvents="none" style={[s.circle, s.burst, { borderColor: ring,
+            opacity: burst.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }),
+            transform: [{ scale: burst.interpolate({ inputRange: [0, 1], outputRange: [1, 2.1] }) }] }]} />}
       {done ? (
-        <Animated.View style={[s.circle, { transform: [{ scale: pop }] }]}>
-          {color === 'negro'
-            ? <View style={[StyleSheet.absoluteFill, { backgroundColor: C.negro, borderRadius: 999 }]} />
-            : <Grad color={color} w={28} h={28} r={14} style={StyleSheet.absoluteFill} />}
-          <CheckIcon color={color === 'negro' ? C.crema : C.negro} />
-        </Animated.View>
+        WEB_ANIM
+          ? <View ref={popRef} style={s.circle}>{fill}</View>
+          : <Animated.View style={[s.circle, { transform: [{ scale: pop }] }]}>{fill}</Animated.View>
       ) : (
-        <View style={[s.circle, { borderWidth: 2, borderColor: dark ? C.negro : ring }]} />
+        <View ref={emptyRef} style={[s.circle, { borderWidth: 2, borderColor: dark ? C.negro : ring }]} />
       )}
     </Press>
   );
 }
 
-export const Segments = ({ total, filled, color, h = 5 }: { total: number; filled: number; color: ColorKey; h?: number }) => (
-  <View style={{ flexDirection: 'row', gap: 4 }}>
-    {Array.from({ length: Math.max(1, total) }, (_, i) => (
-      <View key={i} style={{ flex: 1, height: h, borderRadius: 999, backgroundColor: i < filled ? PALETTE[color].a : C.borde }} />
-    ))}
-  </View>
-);
+export function Segments({ total, filled, color, h = 5 }: { total: number; filled: number; color: ColorKey; h?: number }) {
+  const { reduce } = useMotion();
+  const refs = useRef<any[]>([]);
+  const prev = useRef(filled);
+  useLayoutEffect(() => {
+    if (!reduce && filled > prev.current) {
+      for (let i = prev.current; i < filled; i++) anim(refs.current[i], [{ transform: 'scaleX(.2)', opacity: 0.3 }, { transform: 'scaleX(1)', opacity: 1 }], { duration: 420, delay: (i - prev.current) * 70, easing: SPRING, fill: 'backwards' });
+    }
+    prev.current = filled;
+  }, [filled]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <View style={{ flexDirection: 'row', gap: 4 }}>
+      {Array.from({ length: Math.max(1, total) }, (_, i) => (
+        <View key={i} ref={(r) => { refs.current[i] = r; }} style={{ flex: 1, height: h, borderRadius: 999, backgroundColor: i < filled ? PALETTE[color].a : C.borde }} />
+      ))}
+    </View>
+  );
+}
 
 // Barra de progreso que crece hasta su valor.
 export function Bar({ pct, color, h = 6 }: { pct: number; color: ColorKey; h?: number }) {
   const { reduce } = useMotion();
   const target = Math.max(0, Math.min(100, pct || 0));
-  const w = useRef(new Animated.Value(reduce ? target : 0)).current;
+  const w = useRef(new Animated.Value(reduce || WEB_ANIM ? target : 0)).current;
+  const ref = useRef<any>(null);
+  const last = useRef(0);
+  useLayoutEffect(() => {
+    if (!WEB_ANIM) return;
+    if (!reduce) anim(ref.current, [{ width: `${last.current}%` }, { width: `${target}%` }], { duration: 750, delay: last.current ? 0 : 90, easing: EASE, fill: 'backwards' });
+    last.current = target;
+  }, [target, reduce]);
   useEffect(() => {
+    if (WEB_ANIM) return;
     if (reduce) { w.setValue(target); return; }
     Animated.timing(w, { toValue: target, duration: 750, delay: 90, easing: EASE_OUT, useNativeDriver: false }).start();
   }, [target, reduce]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <View style={{ height: h, borderRadius: 999, backgroundColor: C.borde, overflow: 'hidden' }}>
-      {target > 0 && (
-        <Animated.View style={{ height: h, width: w.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }}>
-          <Grad color={color} w="100%" h={h} r={h} deg={90} />
-        </Animated.View>
-      )}
+      {target > 0 && (WEB_ANIM
+        ? <View ref={ref} style={{ height: h, width: `${target}%` }}><Grad color={color} w="100%" h={h} r={h} deg={90} /></View>
+        : <Animated.View style={{ height: h, width: w.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }}>
+            <Grad color={color} w="100%" h={h} r={h} deg={90} />
+          </Animated.View>)}
     </View>
   );
 }
@@ -164,11 +202,21 @@ export const Field = (p: React.ComponentProps<typeof TextInput> & { label: strin
 );
 
 export function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const { reduce } = useMotion();
+  const ref = useRef<any>(null);
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (!reduce) anim(ref.current, active
+      ? [{ backgroundColor: 'rgba(244,242,236,0)', transform: 'scale(.94)' }, { backgroundColor: C.hueso, transform: 'scale(1)' }]
+      : [{ backgroundColor: C.hueso }, { backgroundColor: 'rgba(244,242,236,0)' }], { duration: active ? 320 : 220, easing: active ? SPRING : EASE });
+  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }}
-      style={[s.chip, active && { backgroundColor: C.hueso, borderColor: C.hueso }]}>
-      <Text style={{ fontFamily: F.texto, fontWeight: '500', fontSize: 14, color: active ? C.negro : C.hueso }}>{label}</Text>
-    </Pressable>
+    <Press onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }} scaleTo={0.94}>
+      <View ref={ref} style={[s.chip, active && { backgroundColor: C.hueso, borderColor: C.hueso }]}>
+        <Text style={{ fontFamily: F.texto, fontWeight: '500', fontSize: 14, color: active ? C.negro : C.hueso }}>{label}</Text>
+      </View>
+    </Press>
   );
 }
 
@@ -177,7 +225,22 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
   const { reduce, nd } = useMotion();
   const [mounted, setMounted] = useState(visible);
   const a = useRef(new Animated.Value(0)).current;
+  const back = useRef<any>(null);
+  const panel = useRef<any>(null);
+  const { width } = useWindowDimensions();
+  const dialog = width >= 700;
   useEffect(() => {
+    if (WEB_ANIM) {
+      if (visible) { setMounted(true); return; }
+      if (!mounted) return;
+      if (reduce) { setMounted(false); return; }
+      anim(back.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+      const out = anim(panel.current, dialog
+        ? [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(24px) scale(.97)' }]
+        : [{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 220, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+      if (out) out.onfinish = () => setMounted(false); else setMounted(false);
+      return;
+    }
     if (visible) {
       setMounted(true);
       if (reduce) { a.setValue(1); return; }
@@ -190,50 +253,87 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
   if (!mounted) return null;
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose}>
-      <SheetBody a={a} onClose={onClose}>{children}</SheetBody>
+      <SheetBody a={a} onClose={onClose} backRef={back} panelRef={panel} dialog={dialog}>{children}</SheetBody>
     </Modal>
   );
 }
 
-// En móvil sale desde abajo; en pantallas anchas es un diálogo centrado.
-function SheetBody({ a, onClose, children }: { a: Animated.Value; onClose: () => void; children: React.ReactNode }) {
-  const { width } = useWindowDimensions();
-  const dialog = width >= 700;
+function SheetBody({ a, onClose, children, backRef, panelRef, dialog }: { a: Animated.Value; onClose: () => void; children: React.ReactNode; backRef: React.MutableRefObject<any>; panelRef: React.MutableRefObject<any>; dialog: boolean }) {
+  const { reduce } = useMotion();
+  // Web: al montarse, la hoja sube con un muelle suave y el fondo se oscurece.
+  useLayoutEffect(() => {
+    if (!WEB_ANIM || reduce) return;
+    anim(backRef.current, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: EASE });
+    anim(panelRef.current, dialog
+      ? [{ opacity: 0, transform: 'translateY(40px) scale(.96)' }, { opacity: 1, transform: 'none' }]
+      : [{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: dialog ? 320 : 460, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const inner = (
+    <>
+      {dialog ? <View style={{ height: 14 }} /> : <View style={s.handle} />}
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
+        {children}
+      </ScrollView>
+    </>
+  );
+  const sheetStyle = [s.sheet, dialog && { maxWidth: 520, borderRadius: 28, maxHeight: '90%' as any }];
   return (
     <>
-      <Animated.View style={[s.backdrop, { opacity: a.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }) }]}>
-        <Pressable style={s.fill} onPress={onClose} accessibilityLabel="Cerrar" />
-      </Animated.View>
-      <View style={[s.sheetWrap, dialog && { justifyContent: 'center', padding: 24 }]} pointerEvents="box-none">
-        <Animated.View style={[s.sheet, dialog && { maxWidth: 520, borderRadius: 28, maxHeight: '90%' },
-          dialog
-            ? { opacity: a.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }
-            : { transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [640, 0] }) }] }]}>
-          {dialog ? <View style={{ height: 14 }} /> : <View style={s.handle} />}
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
-            {children}
-          </ScrollView>
+      {WEB_ANIM ? (
+        <View ref={backRef} style={s.backdrop}><Pressable style={s.fill} onPress={onClose} accessibilityLabel="Cerrar" /></View>
+      ) : (
+        <Animated.View style={[s.backdrop, { opacity: a.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }) }]}>
+          <Pressable style={s.fill} onPress={onClose} accessibilityLabel="Cerrar" />
         </Animated.View>
+      )}
+      <View style={[s.sheetWrap, dialog && { justifyContent: 'center', padding: 24 }]} pointerEvents="box-none">
+        {WEB_ANIM ? (
+          <View ref={panelRef} style={sheetStyle}>{inner}</View>
+        ) : (
+          <Animated.View style={[sheetStyle,
+            dialog
+              ? { opacity: a.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }
+              : { transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [640, 0] }) }] }]}>
+            {inner}
+          </Animated.View>
+        )}
       </View>
     </>
   );
 }
-
-// Interruptor con la estética de la marca.
 export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   const { reduce } = useMotion();
   const a = useRef(new Animated.Value(value ? 1 : 0)).current;
+  const track = useRef<any>(null);
+  const knob = useRef<any>(null);
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (!WEB_ANIM) return;
+    if (first.current) { first.current = false; return; }
+    if (reduce) return;
+    anim(knob.current, [{ transform: `translateX(${value ? 0 : 20}px) scale(1)`, backgroundColor: value ? C.texto2 : C.negro },
+      { transform: `translateX(${value ? 12 : 8}px) scale(1.15,.9)`, offset: 0.5 },
+      { transform: `translateX(${value ? 20 : 0}px) scale(1)`, backgroundColor: value ? C.negro : C.texto2 }], { duration: 300, easing: EASE });
+    anim(track.current, [{ backgroundColor: value ? C.borde : C.hueso }, { backgroundColor: value ? C.hueso : C.borde }], { duration: 240, easing: EASE });
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    if (WEB_ANIM) return;
     Animated.timing(a, { toValue: value ? 1 : 0, duration: reduce ? 0 : 200, easing: EASE_OUT, useNativeDriver: false }).start();
   }, [value, reduce]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Pressable onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} hitSlop={8}>
-      <Animated.View style={[s.toggle, { backgroundColor: a.interpolate({ inputRange: [0, 1], outputRange: [C.borde, C.hueso] }) }]}>
-        <Animated.View style={[s.knob, {
-          backgroundColor: a.interpolate({ inputRange: [0, 1], outputRange: [C.texto2, C.negro] }),
-          transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }],
-        }]} />
-      </Animated.View>
+      {WEB_ANIM ? (
+        <View ref={track} style={[s.toggle, { backgroundColor: value ? C.hueso : C.borde }]}>
+          <View ref={knob} style={[s.knob, { backgroundColor: value ? C.negro : C.texto2, transform: [{ translateX: value ? 20 : 0 }] }]} />
+        </View>
+      ) : (
+        <Animated.View style={[s.toggle, { backgroundColor: a.interpolate({ inputRange: [0, 1], outputRange: [C.borde, C.hueso] }) }]}>
+          <Animated.View style={[s.knob, {
+            backgroundColor: a.interpolate({ inputRange: [0, 1], outputRange: [C.texto2, C.negro] }),
+            transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }],
+          }]} />
+        </Animated.View>
+      )}
     </Pressable>
   );
 }

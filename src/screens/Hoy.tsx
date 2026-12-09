@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Circle as SvgCircle, Stop } from 'react-native-svg';
 import { useStore } from '../store';
@@ -9,7 +9,7 @@ import { daysBetween, shortDate, today } from '../dates';
 import { daysLeft, freqLabel, goalProgress, markOn, timeElapsedPct, totalMarks, weekCount, weeklyTarget } from '../stats';
 import { Habit } from '../types';
 import MarkSheet from './MarkSheet';
-import { Enter, ND, Press, tick, useMotion } from '../motion';
+import { EASE, Enter, ND, Press, anim, tick, useMotion } from '../motion';
 import PriorityCard from './Prioridad';
 import { PALETTE } from '../theme';
 import Bonsai from '../Bonsai';
@@ -26,6 +26,14 @@ export default function Hoy() {
   const empty = habits.length === 0 && goals.length === 0;
   const doneToday = habits.filter((h) => markOn(s.marks, h.id, t)).length;
   const [tab, setTab] = useState<'h' | 'o'>('h');
+  const [tabW, setTabW] = useState(0);
+  const pill = useRef<any>(null);
+  const firstTab = useRef(true);
+  useLayoutEffect(() => {
+    if (firstTab.current) { firstTab.current = false; return; }
+    const d = Math.max(0, tabW / 2 - 4);
+    if (!reduce) anim(pill.current, [{ transform: `translateX(${tab === 'h' ? d : 0}px) scaleX(1)` }, { transform: `translateX(${tab === 'h' ? d * 0.35 : d * 0.65}px) scaleX(1.06)`, offset: 0.5 }, { transform: `translateX(${tab === 'h' ? 0 : d}px) scaleX(1)` }], { duration: 340, easing: EASE });
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const { height } = useWindowDimensions();
   const { reduce } = useMotion();
 
@@ -87,24 +95,30 @@ export default function Hoy() {
         {empty ? null : (
           <View style={{ alignItems: 'center', marginTop: -4, marginBottom: 16 }}>
             <Bonsai fill={fill} width={height < 620 ? 92 : height < 720 ? 120 : 148} reduce={reduce} gold={prio?.done ? 1 : 0} />
-            <T v="sec" style={{ marginTop: 10 }}>
+            <Enter key={`${dueDone}/${due.length}`} dy={6} duration={260} scale={0.96} style={{ marginTop: 10 }}>
+            <T v="sec">
               {due.length === 0 ? 'Nada pendiente hoy.' : dueDone === due.length ? 'Todo lo de hoy, hecho.' : <><T v="name">{dueDone} de {due.length}</T> hechos hoy</>}
             </T>
+            </Enter>
           </View>
         )}
 
         <PriorityCard />
 
         {empty ? null : (<>
-        <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: C.tarjeta, borderWidth: 1, borderColor: C.borde, borderRadius: 14, padding: 3, marginBottom: 10 }}>
+        <View accessibilityRole="tablist" onLayout={(e) => setTabW(e.nativeEvent.layout.width)}
+          style={{ flexDirection: 'row', backgroundColor: C.tarjeta, borderWidth: 1, borderColor: C.borde, borderRadius: 14, padding: 3, marginBottom: 10 }}>
+          {/* la pastilla blanca se desliza a la pestaña elegida */}
+          <View ref={pill} pointerEvents="none" style={{ position: 'absolute', top: 3, bottom: 3, left: 3, width: Math.max(0, tabW / 2 - 4), borderRadius: 11, backgroundColor: C.hueso, transform: [{ translateX: tab === 'h' ? 0 : Math.max(0, tabW / 2 - 4) }] }} />
           {([['h', `Hábitos · ${doneToday}/${habits.length}`], ['o', `Objetivos · ${goals.length}`]] as const).map(([k, label]) => (
             <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}
-              style={{ flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: 'center', backgroundColor: tab === k ? C.hueso : 'transparent' }}>
+              style={{ flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: 'center' }}>
               <T style={{ fontFamily: F.texto, fontWeight: '500', fontSize: 14, color: tab === k ? C.negro : C.texto2 }}>{label}</T>
             </Pressable>
           ))}
         </View>
 
+        <Enter key={tab} dx={tab === 'h' ? -18 : 18} dy={0} duration={280}>
         {tab === 'h' ? (<>
         {habits.length === 0 ? (
           <Press onPress={() => nav.openCreate('habit')} accessibilityRole="button">
@@ -172,6 +186,7 @@ export default function Hoy() {
           </View>
         )}
         </>)}
+        </Enter>
         </>)}
       </ScrollView>
       <MarkSheet habit={sheet} onClose={() => setSheet(null)} />

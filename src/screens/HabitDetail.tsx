@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import { useStore } from '../store';
+import { Stagger } from '../motion';
 import { useNav } from '../nav';
 import { Avatars, BackIcon, Btn, Card, Dot, Grad, Sheet, T } from '../ui';
 import { C, F, PALETTE } from '../theme';
@@ -41,6 +42,7 @@ export default function HabitDetail({ id }: { id: string }) {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 44, paddingBottom: 130, gap: 12 }}>
+        <Stagger>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Pressable onPress={nav.back} accessibilityLabel="Volver" style={{ width: 44, height: 44, marginLeft: -10, alignItems: 'center', justifyContent: 'center' }}><BackIcon /></Pressable>
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -158,6 +160,7 @@ export default function HabitDetail({ id }: { id: string }) {
         ) : (
           <Btn title="Borrar hábito" kind="ghost" onPress={() => setConfirmDel(true)} style={{ marginTop: 10 }} />
         )}
+              </Stagger>
       </ScrollView>
 
       <View style={{ position: 'absolute', left: 22, right: 22, bottom: 28 }}>
