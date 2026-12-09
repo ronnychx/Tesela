@@ -99,7 +99,7 @@ export default function Recaps() {
                   <Bonsai fill={rc.fill} width={132} />
                 </View>
                 <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 30, lineHeight: 31, letterSpacing: -1.3, color: C.hueso, marginTop: 14 }}>
-                  {rc.daysWithSomething} {rc.daysWithSomething === 1 ? 'día' : 'días'}{'\n'}con algo hecho.
+                  Tu bonsái{'\n'}de {monthName(key)}.
                 </T>
                 <T v="accent" style={{ fontSize: 16, lineHeight: 20, color: '#c9c6be', marginTop: 4 }}>{rc.sub}</T>
                 {(rc.priorities > 0 || rc.returns > 0) && (

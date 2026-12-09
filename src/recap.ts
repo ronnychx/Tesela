@@ -29,17 +29,11 @@ export function monthRecap(
   const ids = new Set(habits.map((h) => h.id));
   const own = marks.filter((m) => ids.has(m.habitId));
 
-  // Días del mes con al menos una marca, y comparación justa con el mes anterior.
+  // Días del mes con al menos una marca.
   const days = monthDays(key).filter((d) => d <= t);
-  const cut = current ? Number(t.slice(8, 10)) : 31;
-  const prevDays = monthDays(prevMonth(key)).filter((d) => Number(d.slice(8, 10)) <= cut);
   const marked = new Set(own.map((m) => m.date));
   const daysWithSomething = days.filter((d) => marked.has(d)).length;
-  const prevWith = prevDays.filter((d) => marked.has(d)).length;
-  const diffDays = daysWithSomething - prevWith;
-  // Solo se compara cuando es igual o mejor: los días que no hiciste no restan.
-  const sub = `De ${days.length}.` +
-    (prevWith > 0 && diffDays > 0 ? ` ${diffDays} más ${cmp}.` : prevWith > 0 && diffDays === 0 ? ` Igual ${cmp}.` : '');
+  const sub = `De ${days.length} ${days.length === 1 ? 'día' : 'días'}, ${daysWithSomething} con algo hecho.`;
 
   // Vueltas: días con marca después de al menos 2 días seguidos sin marcar (y con marcas antes de la pausa).
   const first = own.reduce((a, m) => (a && a < m.date ? a : m.date), '');
