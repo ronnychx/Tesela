@@ -8,6 +8,8 @@ import { monthRecap, weekRecap } from '../recap';
 import { ColorKey } from '../theme';
 import { useMotion } from '../motion';
 import Bonsai from '../Bonsai';
+import { composeStory } from '../story';
+import { isIOS } from '../web';
 import { toPng } from 'html-to-image';
 
 const W = 346, H = 615; // proporción de story 9:16
@@ -55,7 +57,15 @@ export default function Recaps() {
     try {
       await new Promise((r) => setTimeout(r, 80));
       const node = ref.current as unknown as HTMLElement;
-      const url = await toPng(node, { pixelRatio: 1080 / W, cacheBust: true, backgroundColor: C.negro });
+      const card = node.getBoundingClientRect();
+      const bEl = node.querySelector('[data-bonsai]') as HTMLElement | null;
+      const br = bEl?.getBoundingClientRect();
+      const bonsai = br ? { x: br.left - card.left, y: br.top - card.top, w: br.width, h: br.height } : null;
+      const opts = { pixelRatio: 2.6, cacheBust: true, backgroundColor: C.negro };
+      // Safari (iPhone) a veces deja fuera fuentes o dibujos en la primera pasada: se hace una de calentamiento.
+      if (isIOS()) await toPng(node, opts).catch(() => null);
+      const cardUrl = await toPng(node, opts);
+      const url = await composeStory(cardUrl, W, H, bonsai, rc.fill, top);
       setImg(url);
     } catch {
       setImg('error');

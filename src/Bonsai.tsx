@@ -8,7 +8,7 @@ const RATIO = 703 / 844;
 
 // La máscara va como data URL para que también salga al guardar la imagen para stories.
 let maskCache: string | null = null;
-const loadMask = async () => {
+export const loadMask = async () => {
   if (maskCache) return maskCache;
   const blob = await (await fetch('./tree.png')).blob();
   maskCache = await new Promise<string>((res, rej) => {
@@ -43,6 +43,9 @@ export default function Bonsai({ fill, width, instant, reduce }: Props) {
     return <Image source={{ uri: './tree.png' }} style={{ width, height, opacity: 0.9 }} resizeMode="contain" />;
   }
 
+  // Al crear la imagen para stories, el bonsái se pinta aparte en un canvas (Safari no lleva las máscaras CSS a la imagen).
+  if (instant) return React.createElement('div', { 'data-bonsai': '1', style: { width, height } });
+
   const url = `url(${mask ?? './tree.png'})`;
   const total = fill.reduce((a, f) => a + f.share, 0);
   const label = total >= 0.999 ? 'Bonsái lleno' : `Bonsái lleno hasta ${total < 0.05 ? 'casi nada' : 'una parte'}`;
@@ -51,6 +54,7 @@ export default function Bonsai({ fill, width, instant, reduce }: Props) {
     {
       role: 'img',
       'aria-label': label,
+      'data-bonsai': '1',
       style: {
         width, height, position: 'relative', background: C.elevado,
         WebkitMaskImage: url, maskImage: url, WebkitMaskSize: 'contain', maskSize: 'contain',

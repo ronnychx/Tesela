@@ -8,6 +8,7 @@ export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
       'Recap nuevo: tu bonsái del mes o de la semana se llena con tus marcas al entrar. Lleno, has hecho todo lo que te propusiste.',
       'El recap se cuenta en palabras, sin porcentajes: cuántas veces hiciste cada hábito, las prioridades cumplidas y las veces que volviste tras parar.',
       'Puedes elegir qué hábitos y objetivos salen en la imagen para compartir.',
+      'La imagen para compartir deja libres arriba y abajo los márgenes de Instagram, TikTok y WhatsApp, para que no tapen tu recap.',
       'Si vuelves a marcar tras unos días sin hacerlo, Tesela te lo dice.',
       'Tipografía nueva: Hasköy.',
     ],
