@@ -22,7 +22,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
     if pg.get_by_text("De momento, esto es una beta.").count(): pg.get_by_label("Ahora no").click(); pg.wait_for_timeout(500)
     pg.screenshot(path=f"{out}/07-hoy.png")
-    log("saludo con nombre:", pg.get_by_text("Ronny.").count()>0, "| Gym en Hoy:", pg.get_by_label("Marcar Gym").count()==1)
+    log("saludo con nombre:", pg.evaluate("JSON.parse(localStorage.getItem('tesela:v1')).name")=="Ronny", "| Gym en Hoy:", pg.get_by_label("Marcar Gym").count()==1)
     pg.get_by_label("Marcar Gym").click(); pg.wait_for_timeout(140); pg.screenshot(path=f"{out}/08-check-anim.png")
     pg.wait_for_timeout(900)
     pg.get_by_role("tab", name="Perfil").click(); pg.wait_for_timeout(600); pg.screenshot(path=f"{out}/09-perfil.png")

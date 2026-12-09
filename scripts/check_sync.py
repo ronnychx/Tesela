@@ -84,7 +84,7 @@ with sync_playwright() as p:
     B.get_by_label("Ya tengo cuenta").click(); B.wait_for_timeout(500)
     B.get_by_role("textbox", name="Email").fill("ronny@example.com"); B.get_by_label("Enviarme el código").click(); B.wait_for_timeout(500)
     B.get_by_role("textbox", name="Código").fill("123456"); B.get_by_label("Entrar").click(); B.wait_for_timeout(1800)
-    log("B ve Gym marcado:", B.get_by_label("Desmarcar Gym").count() == 1, "| saludo Ronny:", B.get_by_text("Ronny.").count() > 0)
+    log("B ve Gym marcado:", B.get_by_label("Desmarcar Gym").count() == 1, "| saludo Ronny:", B.evaluate("JSON.parse(localStorage.getItem('tesela:v1')).name")=="Ronny")
     B.screenshot(path=f"{OUT}/s4-B-hoy.png")
     # B crea un hábito; A lo recibe al volver a la app
     B.get_by_label("Crear hábito u objetivo").click(); B.wait_for_timeout(500)

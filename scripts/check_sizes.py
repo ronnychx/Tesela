@@ -28,7 +28,7 @@ with sync_playwright() as p:
     for name, w, h, mobile in SIZES:
         ctx = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=2 if w < 700 else 1, is_mobile=mobile, has_touch=mobile)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(f"{name}: {e}"))
-        pg.goto(URL); pg.evaluate("s => localStorage.setItem('tesela:v1', s)", json.dumps(st)); pg.reload(); pg.wait_for_timeout(1500)
+        pg.goto(URL); pg.evaluate("s => localStorage.setItem('tesela:v1', s)", json.dumps(st)); pg.reload(); pg.wait_for_timeout(2600)
         pg.screenshot(path=f"{OUT}/{name}-hoy.png")
         pg.get_by_role("tab", name="Recaps").click(); pg.wait_for_timeout(700); pg.screenshot(path=f"{OUT}/{name}-recaps.png")
         pg.get_by_role("tab", name="Perfil").click(); pg.wait_for_timeout(700); pg.screenshot(path=f"{OUT}/{name}-perfil.png")

@@ -5,7 +5,7 @@ import { useStore } from '../store';
 import { useNav } from '../nav';
 import { Avatars, Bar, Card, CheckCircle, Dot, Segments, T } from '../ui';
 import { C, F } from '../theme';
-import { weekLabels, greeting, longDate, shortDate, today, weekDays } from '../dates';
+import { weekLabels, shortDate, today, weekDays } from '../dates';
 import { daysLeft, freqLabel, goalPeriodLabel, goalProgress, markOn, timeElapsedPct, totalMarks, weekCount, weeklyTarget } from '../stats';
 import { Habit } from '../types';
 import MarkSheet from './MarkSheet';
@@ -51,22 +51,15 @@ export default function Hoy() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 52, paddingBottom: 120 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
-          <T v="sec">{longDate(t)}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40, marginBottom: empty ? 0 : 18 }}>
+          <T accessibilityRole="header" style={{ fontFamily: F.display, fontWeight: '800', fontSize: 30, letterSpacing: -1.2, color: C.hueso }}>Tesela</T>
           {s.avatar ? (
             <Press onPress={() => nav.setTab('perfil')} accessibilityRole="button" accessibilityLabel="Ir a tu perfil" scaleTo={0.9}>
               <Image source={{ uri: s.avatar }} style={{ width: 36, height: 36, borderRadius: 36 }} />
             </Press>
           ) : null}
         </View>
-        {empty ? (
-          <EmptyHero name={s.name} onCreate={(k) => nav.openCreate(k)} />
-        ) : (
-          <T v="h1" style={{ marginTop: 6, marginBottom: 16 }}>
-            {greeting()}{s.name ? ', ' : '.'}
-            {s.name ? <T v="accent">{s.name}.</T> : null}
-          </T>
-        )}
+        {empty ? <EmptyHero name={s.name} onCreate={(k) => nav.openCreate(k)} /> : null}
 
         <PriorityCard />
 
