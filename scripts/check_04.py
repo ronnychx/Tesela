@@ -16,10 +16,9 @@ with sync_playwright() as p:
     pg.get_by_label("Tu nombre").fill("Ronny"); pg.get_by_label("Continuar").click(); pg.wait_for_timeout(300)
     pg.get_by_label("Ponerme en forma").click(); pg.wait_for_timeout(600)
     pg.get_by_label("Me olvido").click(); pg.wait_for_timeout(600)
-    pg.get_by_label("Ahora no").click(); pg.wait_for_timeout(900)
-    pg.screenshot(path=f"{OUT}/01-aviso-beta.png")
-    if pg.get_by_label("Ahora no").count():
-        pg.get_by_label("Ahora no").first.click(); pg.wait_for_timeout(600)
+    pg.get_by_label("Lo creo a mi manera").click(); pg.wait_for_timeout(900)
+    pg.screenshot(path=f"{OUT}/01-crear-tras-bienvenida.png")
+    pg.mouse.click(W//2, 40); pg.wait_for_timeout(900)
     pg.screenshot(path=f"{OUT}/02-vacio.png")
     log("pantalla vacía:", pg.get_by_text("¿Empezamos?").count() == 1)
     # Prioridad: ampliar, escribir, fijar

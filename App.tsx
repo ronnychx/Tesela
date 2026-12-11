@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
@@ -19,8 +19,9 @@ import Cuenta from './src/screens/Cuenta';
 import NovedadesSheet from './src/screens/Novedades';
 import { EASE, EASE_OUT, Enter, Press, SPRING, WEB_ANIM, anim, useMotion } from './src/motion';
 import { useSync } from './src/cloud';
-import { Btn, Sheet, T } from './src/ui';
-import { applyUpdate, isUpdateReady, onUpdateReady, registerSW, VERSION } from './src/web';
+import { applyUpdate, isStandalone, isUpdateReady, onInstallChange, onUpdateReady, registerSW, VERSION, wasJustInstalled } from './src/web';
+import InstalarGuia from './src/screens/InstalarGuia';
+import { today } from './src/dates';
 
 registerSW();
 
@@ -49,6 +50,7 @@ function Shell() {
   const [stack, setStack] = useState<Route[]>([]);
   const [create, setCreate] = useState<{ open: boolean; kind: 'habit' | 'goal'; editId?: string }>({ open: false, kind: 'habit' });
   const [msg, setMsg] = useState('');
+  const [installOpen, setInstallOpen] = useState(false);
   const fade = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -77,7 +79,8 @@ function Shell() {
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  const nav = {
+  // La navegación solo cambia al cambiar de pestaña: así marcar un hábito no repinta lo que depende de ella.
+  const nav = useMemo(() => ({
     tab,
     setTab: (t: Tab) => { setStack([]); setTab(t); },
     push: (r: Route) => setStack((s) => [...s, r]),
@@ -85,7 +88,9 @@ function Shell() {
     openCreate: (kind: 'habit' | 'goal' = 'habit') => setCreate({ open: true, kind }),
     openEdit: (kind: 'habit' | 'goal', id: string) => setCreate({ open: true, kind, editId: id }),
     toast,
-  };
+    openInstall: () => setInstallOpen(true),
+  }), [tab, toast]);
+  const closeCreate = useCallback(() => setCreate((c) => ({ ...c, open: false })), []);
 
   const top = stack[stack.length - 1];
   let screen: React.ReactNode;
@@ -103,8 +108,14 @@ function Shell() {
   const onboarding = ready && !s.onboarded && !top;
   const showNews = ready && s.onboarded && !splash && s.seenVersion !== VERSION && !s.demo;
   const sync = useSync();
-  const showBeta = ready && s.onboarded && !splash && !!s.betaPending && !sync.userId && !create.open && !top;
   useEffect(() => { if (s.betaPending && sync.userId) set((p) => ({ ...p, betaPending: false })); }, [sync.userId, s.betaPending]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Instalada: si se abre desde el icono (o Android avisa de que se ha instalado), se apunta sola.
+  const markInstalled = useCallback(() => set((p) => (p.installedAt ? p : { ...p, installedAt: today() })), [set]);
+  useEffect(() => {
+    if (!ready) return;
+    if (isStandalone() && !s.installedAt) markInstalled();
+    return onInstallChange(() => { if (wasJustInstalled()) markInstalled(); });
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <NavCtx.Provider value={nav}>
@@ -119,15 +130,7 @@ function Shell() {
               {screen}
             </Enter>
           ) : null}
-          {!top && ready && !onboarding && !wide && (
-            <View style={st.tabbar} accessibilityRole="tablist">
-              {(['hoy', 'habitos'] as Tab[]).map((t) => <TabBtn key={t} t={t} active={tab === t} onPress={() => nav.setTab(t)} />)}
-              <Press onPress={() => nav.openCreate('habit')} accessibilityRole="button" accessibilityLabel="Crear hábito u objetivo" scaleTo={0.86} style={st.plus}>
-                <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M12 5v14M5 12h14" stroke={C.negro} strokeWidth={2.4} strokeLinecap="round" /></Svg>
-              </Press>
-              {(['recaps', 'perfil'] as Tab[]).map((t) => <TabBtn key={t} t={t} active={tab === t} onPress={() => nav.setTab(t)} />)}
-            </View>
-          )}
+          {!top && ready && !onboarding && !wide && <TabBar tab={tab} nav={nav} />}
           {WEB_ANIM ? (
             <View ref={toastRef} pointerEvents="none" style={[st.toast, wide && { bottom: 28, left: '50%' as any, right: 'auto' as any, width: 420, marginLeft: -210 }, { opacity: 0 }]}>
               <Text style={st.toastText}>{msg}</Text>
@@ -137,17 +140,9 @@ function Shell() {
               <Text style={st.toastText}>{msg}</Text>
             </Animated.View>
           )}
-          <Crear open={create.open} initial={create.kind} editId={create.editId} onClose={() => setCreate((c) => ({ ...c, open: false }))} />
+          <CrearMemo open={create.open} initial={create.kind} editId={create.editId} onClose={closeCreate} />
           {update && !splash ? <UpdateBanner /> : null}
-          <Sheet visible={showBeta} onClose={() => set((p) => ({ ...p, betaPending: false }))}>
-            <T v="label" style={{ color: C.crema }}>Beta</T>
-            <T v="h2" style={{ fontSize: 26, lineHeight: 30 }}>De momento, esto es una beta.</T>
-            <T v="sec" style={{ fontSize: 16, lineHeight: 23 }}>
-              Ahora tus datos viven solo en este móvil. Conecta tu cuenta y no te pierdas nada: se guardan en la nube y los tienes en cualquier dispositivo.
-            </T>
-            <Btn title="Conectar mi cuenta" onPress={() => { set((p) => ({ ...p, betaPending: false })); nav.push({ name: 'cuenta' }); }} style={{ marginTop: 6 }} />
-            <Btn title="Ahora no" kind="ghost" onPress={() => set((p) => ({ ...p, betaPending: false }))} />
-          </Sheet>
+          <InstalarGuia visible={installOpen} onClose={() => setInstallOpen(false)} onInstalled={markInstalled} />
           <NovedadesSheet solo visible={showNews} onClose={() => set((p) => ({ ...p, seenVersion: VERSION }))} />
           {splash ? <Splash ready={ready} onDone={() => setSplash(false)} /> : null}
         </View>
@@ -156,6 +151,20 @@ function Shell() {
     </NavCtx.Provider>
   );
 }
+
+// Barra de pestañas: solo se vuelve a pintar al cambiar de pestaña.
+const TabBar = React.memo(function TabBar({ tab, nav }: { tab: Tab; nav: { setTab: (t: Tab) => void; openCreate: (k?: 'habit' | 'goal') => void } }) {
+  return (
+    <View style={st.tabbar} accessibilityRole="tablist">
+      {(['hoy', 'habitos'] as Tab[]).map((t) => <TabBtn key={t} t={t} active={tab === t} onPress={() => nav.setTab(t)} />)}
+      <Press onPress={() => nav.openCreate('habit')} accessibilityRole="button" accessibilityLabel="Crear hábito u objetivo" scaleTo={0.86} style={st.plus}>
+        <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M12 5v14M5 12h14" stroke={C.negro} strokeWidth={2.4} strokeLinecap="round" /></Svg>
+      </Press>
+      {(['recaps', 'perfil'] as Tab[]).map((t) => <TabBtn key={t} t={t} active={tab === t} onPress={() => nav.setTab(t)} />)}
+    </View>
+  );
+});
+const CrearMemo = React.memo(Crear);
 
 // Aviso de versión nueva: baja desde arriba y recarga al tocar.
 function UpdateBanner() {

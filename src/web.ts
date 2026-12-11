@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 const w: any = typeof window !== 'undefined' ? window : null;
 const isWeb = Platform.OS === 'web' && !!w;
 
-export const VERSION = 'beta 0.7';
+export const VERSION = 'beta 0.8';
 
 // ¿Está abierta como app instalada (pantalla de inicio)?
 export const isStandalone = () =>
@@ -16,12 +16,45 @@ export const inFrame = () => { try { return isWeb && w.top !== w.self; } catch {
 
 // Android/Chrome ofrece instalar con su propio diálogo: guardamos el evento para lanzarlo desde Ajustes.
 let installEvt: any = null;
+let justInstalled = false; // Android avisa cuando se instala: así lo damos por hecho sin esperar a abrirla desde el icono
+export const wasJustInstalled = () => justInstalled;
 const listeners = new Set<() => void>();
 if (isWeb) {
   w.addEventListener?.('beforeinstallprompt', (e: any) => { e.preventDefault(); installEvt = e; listeners.forEach((f) => f()); });
-  w.addEventListener?.('appinstalled', () => { installEvt = null; listeners.forEach((f) => f()); });
+  w.addEventListener?.('appinstalled', () => { installEvt = null; justInstalled = true; listeners.forEach((f) => f()); });
 }
 export const canPromptInstall = () => !!installEvt;
+
+// Dónde se está abriendo Tesela, para enseñar solo lo que sirve para instalarla.
+//  ios26: Safari con iOS 26 (barra compacta: Compartir está detrás de •••)
+//  ios: Safari con la barra clásica (Compartir abajo)
+//  iosc: Chrome, Firefox o Edge en iPhone (Compartir arriba, junto a la dirección)
+//  and: Android que deja instalar con un botón · andmanual: Android sin ese botón (Firefox, Samsung)
+//  inapp-ios / inapp-and: dentro de Instagram, WhatsApp, Facebook, TikTok…
+//  desktop: ordenador · installed: ya abierta como app
+export type Browser = 'ios26' | 'ios' | 'iosc' | 'and' | 'andmanual' | 'inapp-ios' | 'inapp-and' | 'desktop' | 'installed';
+export const browserKind = (): Browser => {
+  if (!isWeb) return 'installed';
+  if (isStandalone()) return 'installed';
+  const ua = w.navigator?.userAgent ?? '';
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (w.navigator?.maxTouchPoints ?? 0) > 1);
+  const android = /Android/.test(ua);
+  if (/Instagram|FBAN|FBAV|FB_IAB|WhatsApp|Line\/|TikTok|musical_ly|Snapchat|Twitter/i.test(ua)) return ios ? 'inapp-ios' : android ? 'inapp-and' : 'desktop';
+  if (ios) {
+    if (/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua)) return 'iosc';
+    const v = Number((ua.match(/Version\/(\d+)/) || [])[1] || 0);
+    return v >= 26 ? 'ios26' : 'ios';
+  }
+  if (android) return /SamsungBrowser|Firefox/.test(ua) && !installEvt ? 'andmanual' : 'and';
+  return 'desktop';
+};
+// Saca la página de un navegador dentro de otra app (Instagram…) hacia Safari o Chrome. No siempre lo permiten.
+export const openInBrowser = (kind: Browser) => {
+  if (!isWeb) return;
+  const url = w.location.href.split('#')[0];
+  if (kind === 'inapp-ios') w.location.href = `x-safari-${url}`;
+  else if (kind === 'inapp-and') w.location.href = `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end`;
+};
 export const onInstallChange = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 export const promptInstall = async () => {
   if (!installEvt) return false;

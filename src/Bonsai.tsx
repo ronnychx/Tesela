@@ -3,7 +3,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Image, Platform } from 'react-native';
 import { Habit } from './types';
 import { C, grad } from './theme';
-import { EASE, WEB_ANIM, anim } from './motion';
+import { WEB_ANIM, anim } from './motion';
 
 const RATIO = 703 / 844;
 
@@ -56,42 +56,45 @@ const fillTime = (sum: number) => 1500 + 700 * Math.min(1, sum);
 export default function Bonsai({ fill, width, instant, reduce, gold }: Props) {
   const height = Math.round(width * RATIO);
   const [mask, setMask] = useState<string | null>(maskCache);
-  const [grown, setGrown] = useState(!!reduce);
   const [lit, setLit] = useState(!!reduce);
+  const total = Math.min(1, fill.reduce((a, f) => a + f.share, 0));
+
+  // Las franjas están siempre a su altura final. Una «tapa» del color del bonsái vacío las cubre
+  // y se desliza hacia arriba para descubrirlas: solo se anima transform, que lo mueve la tarjeta
+  // gráfica sin recalcular la página en cada fotograma.
+  const cover = useRef<HTMLElement | null>(null);
+  const shown = useRef(0); // hasta dónde está descubierto ahora mismo
+  const [ghosts, setGhosts] = useState<{ habit: Habit; share: number }[]>([]);
+  const prev = useRef<Record<string, { habit: Habit; share: number }>>({});
+  const reveal = (from: number, to: number, opts: KeyframeAnimationOptions) =>
+    anim(cover.current, [{ transform: `translateY(${-from * 100}%)` }, { transform: `translateY(${-to * 100}%)` }], { fill: 'backwards', ...opts });
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     let alive = true;
     loadMask().then((m) => alive && setMask(m)).catch(() => alive && setMask('./tree.png'));
     injectStyle();
-    const id = setTimeout(() => alive && setGrown(true), reduce ? 0 : START);
-    // El borde dorado se enciende cuando el bonsái termina de llenarse.
-    const sum = fill.reduce((a, f) => a + f.share, 0);
-    const id2 = setTimeout(() => alive && setLit(true), reduce ? 0 : START + fillTime(sum) + 150);
-    return () => { alive = false; clearTimeout(id); clearTimeout(id2); };
-  }, []);
+    // Primer llenado: sube despacio desde la maceta. El borde dorado se enciende al terminar.
+    if (!reduce && !instant) reveal(0, total, { duration: fillTime(total), delay: START, easing: 'cubic-bezier(.45,.05,.35,1)' });
+    shown.current = total;
+    const id2 = setTimeout(() => alive && setLit(true), reduce ? 0 : START + fillTime(total) + 150);
+    return () => { alive = false; clearTimeout(id2); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Después del primer llenado: al marcar, la franja nueva sube despacio desde abajo, como agua;
-  // al desmarcar, se vacía en vez de desaparecer de golpe.
-  const els = useRef<Record<string, HTMLElement | null>>({});
-  const prev = useRef<Record<string, { habit: Habit; share: number }>>({});
-  const [ghosts, setGhosts] = useState<{ habit: Habit; share: number }[]>([]);
+  // Después: al marcar, la franja nueva se descubre despacio, como agua; al desmarcar, se vuelve a tapar.
   const sig = fill.map((f) => `${f.habit.id}:${f.share.toFixed(4)}`).join('|');
   useLayoutEffect(() => {
     const now: Record<string, { habit: Habit; share: number }> = {};
     fill.forEach((f) => { now[f.habit.id] = f; });
-    if (lit && !reduce && !instant && WEB_ANIM) {
-      fill.forEach((f) => {
-        const before = prev.current[f.habit.id];
-        const el = els.current[f.habit.id];
-        if (!before) anim(el, [{ height: '0%' }, { height: pct(f.share) }], { duration: RISE, easing: 'cubic-bezier(.45,.05,.35,1)' });
-        else if (Math.abs(before.share - f.share) > 1e-4) anim(el, [{ height: pct(before.share) }, { height: pct(f.share) }], { duration: 900, easing: EASE });
-      });
-      const gone = Object.values(prev.current).filter((p) => !now[p.habit.id]);
-      if (gone.length) setGhosts((g) => [...g.filter((x) => !now[x.habit.id]), ...gone]);
-    }
+    const gone = Object.values(prev.current).filter((p) => !now[p.habit.id]);
     prev.current = now;
-  }, [sig, lit]); // eslint-disable-line react-hooks/exhaustive-deps
+    const from = shown.current;
+    shown.current = total;
+    if (!lit || reduce || instant || !WEB_ANIM || Math.abs(from - total) < 1e-4) return;
+    if (gone.length) setGhosts((g) => [...g.filter((x) => !now[x.habit.id]), ...gone]);
+    const a = reveal(from, total, total > from ? { duration: RISE, easing: 'cubic-bezier(.45,.05,.35,1)' } : { duration: 700, easing: 'cubic-bezier(.4,0,.6,1)' });
+    if (gone.length) { const done = () => setGhosts([]); if (a) a.onfinish = done; else done(); }
+  }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (Platform.OS !== 'web') {
     return <Image source={{ uri: './tree.png' }} style={{ width, height, opacity: 0.9 }} resizeMode="contain" />;
@@ -101,7 +104,6 @@ export default function Bonsai({ fill, width, instant, reduce, gold }: Props) {
   if (instant) return React.createElement('div', { 'data-bonsai': '1', style: { width, height } });
 
   const url = `url(${mask ?? './tree.png'})`;
-  const total = fill.reduce((a, f) => a + f.share, 0);
   const label = total >= 0.999 ? 'Bonsái lleno' : `Bonsái lleno hasta ${total < 0.05 ? 'casi nada' : 'una parte'}`;
   const tree = React.createElement(
     'div',
@@ -110,47 +112,59 @@ export default function Bonsai({ fill, width, instant, reduce, gold }: Props) {
       'aria-label': gold ? `${label}, con borde dorado` : label,
       'data-bonsai': '1',
       style: {
-        width, height, position: 'relative', background: C.elevado,
+        width, height, position: 'relative', background: C.elevado, overflow: 'hidden',
         WebkitMaskImage: url, maskImage: url, WebkitMaskSize: 'contain', maskSize: 'contain',
         WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskPosition: 'center',
         display: 'flex', flexDirection: 'column-reverse',
       },
     },
-    // Se llena desde la maceta hacia arriba, una franja detrás de otra, como si subiera el agua.
-    [...fill.map((f, i) => {
-      const T = fillTime(total);
-      const before = total ? fill.slice(0, i).reduce((a, x) => a + x.share, 0) / total : 0;
-      const last = i === fill.length - 1;
-      const dur = total ? (f.share / total) * T : 0;
-      return React.createElement('div', {
-        key: f.habit.id,
-        ref: (el: HTMLElement | null) => { els.current[f.habit.id] = el; },
-        style: {
-          height: grown || instant ? pct(f.share) : '0%',
-          background: grad(f.habit.color, 90),
-          flex: 'none',
-          // Primer llenado franja a franja (CSS); los cambios posteriores van con anim() arriba.
-          transition: instant || reduce || lit ? 'none'
-            : `height ${dur}ms ${last ? 'cubic-bezier(.2,.7,.3,1)' : 'linear'} ${Math.round(before * T)}ms`,
-        },
-      });
-    }),
-    // Franjas que se vacían al desmarcar
-    ...ghosts.map((g) => React.createElement('div', {
-      key: `ghost-${g.habit.id}`,
-      ref: (el: HTMLElement | null) => {
-        if (!el || el.dataset.out) return;
-        el.dataset.out = '1';
-        const a = anim(el, [{ height: pct(g.share) }, { height: '0%' }], { duration: 700, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
-        const done = () => setGhosts((list) => list.filter((x) => x !== g));
-        if (a) a.onfinish = done; else done();
-      },
-      style: { height: '0%', background: grad(g.habit.color, 90), flex: 'none' },
-    }))],
+    [
+      // Franjas desde la maceta hacia arriba, cada una del color de su hábito
+      ...fill.map((f) => React.createElement('div', { key: f.habit.id, style: { height: pct(f.share), background: grad(f.habit.color, 90), flex: 'none' } })),
+      // Franjas recién desmarcadas: se quedan mientras la tapa baja
+      ...ghosts.map((g) => React.createElement('div', { key: `ghost-${g.habit.id}`, style: { height: pct(g.share), background: grad(g.habit.color, 90), flex: 'none' } })),
+      // La tapa: cubre lo que aún no se ha llenado
+      React.createElement('div', {
+        key: 'cover',
+        ref: (el: HTMLElement | null) => { cover.current = el; },
+        style: { position: 'absolute', left: 0, right: 0, top: 0, height: '100%', background: C.elevado, transform: `translateY(${-total * 100}%)`, willChange: 'transform' },
+      }),
+    ],
   );
   if (!gold) return tree;
   return React.createElement('div', {
     className: lit ? `tgold${goldLevel(gold)}${reduce ? ' tgold-still' : ''}` : undefined,
     style: { width, height, transition: 'filter 600ms ease', filter: lit ? undefined : 'none' },
   }, tree);
+}
+
+// Bonsái de la bienvenida: se llena y se vacía en bucle con los colores de la marca.
+export function BonsaiLoop({ width, reduce }: { width: number; reduce?: boolean }) {
+  const height = Math.round(width * RATIO);
+  const [mask, setMask] = useState<string | null>(maskCache);
+  const cover = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    let alive = true;
+    loadMask().then((m) => alive && setMask(m)).catch(() => alive && setMask('./tree.png'));
+    const a = reduce ? null : anim(cover.current, [
+      { transform: 'translateY(0)' }, { transform: 'translateY(0)', offset: 0.08 },
+      { transform: 'translateY(-86%)', offset: 0.42 }, { transform: 'translateY(-86%)', offset: 0.8 },
+      { transform: 'translateY(0)', offset: 0.97 }, { transform: 'translateY(0)' },
+    ], { duration: 5200, iterations: Infinity, easing: 'cubic-bezier(.45,.05,.35,1)' });
+    return () => { alive = false; a?.cancel(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (Platform.OS !== 'web') return <Image source={{ uri: './tree.png' }} style={{ width, height }} resizeMode="contain" />;
+  const url = `url(${mask ?? './tree.png'})`;
+  const colors = ['ambar', 'rosa', 'turquesa', 'morado'] as const;
+  return React.createElement('div', {
+    role: 'img', 'aria-label': 'Bonsái de Tesela llenándose',
+    style: {
+      width, height, position: 'relative', overflow: 'hidden', background: C.elevado, display: 'flex', flexDirection: 'column-reverse',
+      WebkitMaskImage: url, maskImage: url, WebkitMaskSize: 'contain', maskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskPosition: 'center',
+    },
+  }, [
+    ...colors.map((k, i) => React.createElement('div', { key: k, style: { height: `${[24, 20, 24, 18][i]}%`, background: grad(k, 90), flex: 'none' } })),
+    React.createElement('div', { key: 'c', ref: (el: HTMLElement | null) => { cover.current = el; }, style: { position: 'absolute', left: 0, right: 0, top: 0, height: '100%', background: C.elevado, transform: reduce ? 'translateY(-86%)' : 'translateY(0)', willChange: 'transform' } }),
+  ]);
 }

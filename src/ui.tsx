@@ -154,7 +154,8 @@ export function Bar({ pct, color, h = 6 }: { pct: number; color: ColorKey; h?: n
   const last = useRef(0);
   useLayoutEffect(() => {
     if (!WEB_ANIM) return;
-    if (!reduce) anim(ref.current, [{ width: `${last.current}%` }, { width: `${target}%` }], { duration: 750, delay: last.current ? 0 : 90, easing: EASE, fill: 'backwards' });
+    // Se anima con transform (scaleX) en vez de width: no obliga a recalcular la página en cada fotograma.
+    if (!reduce && target > 0) anim(ref.current, [{ transform: `scaleX(${last.current / target})` }, { transform: 'scaleX(1)' }], { duration: 750, delay: last.current ? 0 : 90, easing: EASE, fill: 'backwards' });
     last.current = target;
   }, [target, reduce]);
   useEffect(() => {
@@ -165,7 +166,7 @@ export function Bar({ pct, color, h = 6 }: { pct: number; color: ColorKey; h?: n
   return (
     <View style={{ height: h, borderRadius: 999, backgroundColor: C.borde, overflow: 'hidden' }}>
       {target > 0 && (WEB_ANIM
-        ? <View ref={ref} style={{ height: h, width: `${target}%` }}><Grad color={color} w="100%" h={h} r={h} deg={90} /></View>
+        ? <View ref={ref} style={{ height: h, width: `${target}%`, transformOrigin: 'left center' } as any}><Grad color={color} w="100%" h={h} r={h} deg={90} /></View>
         : <Animated.View style={{ height: h, width: w.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }}>
             <Grad color={color} w="100%" h={h} r={h} deg={90} />
           </Animated.View>)}

@@ -14,7 +14,7 @@ export const ORO = { claro: '#fff1b8', a: '#f6d065', m: '#e9b53f', b: '#b07f22',
 const MAX = 90;
 
 let gid = 0;
-function GoldBg({ r = 18 }: { r?: number }) {
+export function GoldBg({ r = 18 }: { r?: number }) {
   const id = useMemo(() => `oro${++gid}`, []);
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: r, overflow: 'hidden' }]}>

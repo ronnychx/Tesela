@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, Platform, ScrollView, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useStore } from '../store';
 import { useNav } from '../nav';
@@ -7,8 +7,7 @@ import { Btn, Card, Grad, Group, Row, Sheet, T } from '../ui';
 import { C, F } from '../theme';
 import { Enter, Press, CountUp } from '../motion';
 import { monthKey, shortDate, today } from '../dates';
-import { pickAvatar, VERSION } from '../web';
-import { InstallInfo, useInstall } from './Instalar';
+import { isStandalone, pickAvatar, VERSION } from '../web';
 import { useSync } from '../cloud';
 import { syncText } from './Cuenta';
 
@@ -22,8 +21,6 @@ const Gear = () => (
 export default function Perfil() {
   const { s } = useStore();
   const nav = useNav();
-  const install = useInstall();
-  const [showInstall, setShowInstall] = useState(false);
   const [photoSheet, setPhotoSheet] = useState(false);
   const { set } = useStore();
   const changePhoto = async () => {
@@ -35,6 +32,10 @@ export default function Perfil() {
     nav.toast('Foto actualizada.');
   };
   const sync = useSync();
+  // «Prepara tu Tesela»: instalada (abierta desde el icono alguna vez, en cualquier móvil) y cuenta conectada.
+  // Cuando están las dos, la tarjeta desaparece sola.
+  const installed = !!s.installedAt || isStandalone();
+  const ready2 = installed && !!sync.userId;
   const t = today();
   const thisMonth = s.marks.filter((m) => monthKey(m.date) === monthKey(t)).length;
   const first = [...s.habits.map((h) => h.createdAt), ...s.goals.map((g) => g.createdAt)].sort()[0];
@@ -91,23 +92,16 @@ export default function Perfil() {
         </View>
       </Enter>
 
-      {!sync.userId ? (
+      {!ready2 ? (
         <Enter delay={90}>
-          <Press onPress={() => nav.push({ name: 'cuenta' })} accessibilityRole="button" accessibilityLabel="Guardar en tu cuenta"
-            style={{ backgroundColor: C.crema, borderRadius: 18, padding: 16, gap: 4 }}>
-            <T style={{ fontFamily: F.display, fontWeight: '700', fontSize: 17, color: C.negro }}>Guarda Tesela en tu cuenta</T>
-            <T v="small" style={{ color: C.cremaTexto }}>Ahora mismo todo vive solo en este móvil. Con tu email, lo tienes a salvo y en cualquier dispositivo.</T>
-          </Press>
+          <PrepCard installed={installed} account={!!sync.userId} onInstall={() => nav.openInstall()} onAccount={() => nav.push({ name: 'cuenta' })} />
         </Enter>
       ) : null}
 
       <Enter delay={110}>
         <Group>
           {sync.userId ? <Row label="Cuenta" hint={`${sync.email} · ${syncText(sync.state, sync.at).toLowerCase()}`} onPress={() => nav.push({ name: 'cuenta' })} /> : null}
-          <Row label="Ajustes" hint="Nombre, semana, animaciones, copias" onPress={() => nav.push({ name: 'ajustes' })} last={Platform.OS !== 'web' || install.installed} />
-          {Platform.OS === 'web' && !install.installed ? (
-            <Row label="Instalar en el móvil" hint="Icono en la pantalla de inicio" onPress={() => setShowInstall(true)} last />
-          ) : null}
+          <Row label="Ajustes" hint="Nombre, semana, animaciones, copias" onPress={() => nav.push({ name: 'ajustes' })} last />
         </Group>
       </Enter>
 
@@ -118,9 +112,33 @@ export default function Perfil() {
         <Btn title={s.avatar ? 'Cambiar foto' : 'Elegir foto'} onPress={changePhoto} />
         {s.avatar ? <Btn title="Quitar foto" kind="ghost" onPress={() => { setPhotoSheet(false); set((p) => ({ ...p, avatar: undefined })); }} /> : null}
       </Sheet>
-      <Sheet visible={showInstall} onClose={() => setShowInstall(false)}>
-        <InstallInfo onDone={() => setShowInstall(false)} />
-      </Sheet>
     </ScrollView>
+  );
+}
+
+// Tarjeta de la beta: lo que falta para tener Tesela lista. Se va sola cuando está todo hecho.
+function PrepCard({ installed, account, onInstall, onAccount }: { installed: boolean; account: boolean; onInstall: () => void; onAccount: () => void }) {
+  const n = (installed ? 1 : 0) + (account ? 1 : 0);
+  const Task = ({ done, label, onPress }: { done: boolean; label: string; onPress: () => void }) => (
+    <Pressable disabled={done} onPress={onPress} accessibilityRole="button" accessibilityState={{ checked: done }} accessibilityLabel={`${label}${done ? ', hecho' : ''}`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.1)' }}>
+      <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: C.negro, backgroundColor: done ? C.negro : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+        {done ? <T style={{ color: C.crema, fontSize: 12, fontFamily: F.display, fontWeight: '800' }}>✓</T> : null}
+      </View>
+      <T style={{ flex: 1, fontFamily: F.texto, fontSize: 15, color: C.negro, opacity: done ? 0.5 : 1, textDecorationLine: done ? 'line-through' : 'none' }}>{label}</T>
+      {done ? null : <T style={{ color: C.negro, opacity: 0.45, fontSize: 18 }}>›</T>}
+    </Pressable>
+  );
+  return (
+    <View style={{ backgroundColor: C.crema, borderRadius: 18, padding: 16 }}>
+      <T style={{ fontFamily: F.texto, fontWeight: '700', fontSize: 11, letterSpacing: 0.8, color: C.negro, opacity: 0.6 }}>BETA</T>
+      <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 19, letterSpacing: -0.4, color: C.negro, marginTop: 2 }}>Prepara tu Tesela</T>
+      <T v="small" style={{ color: C.cremaTexto }}>{n} de 2 hechos</T>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.12)', marginTop: 8, marginBottom: 6, overflow: 'hidden' }}>
+        <View style={{ height: 6, width: `${n * 50}%`, backgroundColor: C.negro, borderRadius: 3 }} />
+      </View>
+      <Task done={installed} label="Añadir a la pantalla de inicio" onPress={onInstall} />
+      <Task done={account} label="Conectar tu cuenta" onPress={onAccount} />
+    </View>
   );
 }

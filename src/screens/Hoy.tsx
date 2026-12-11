@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Circle as SvgCircle, Stop } from 'react-native-svg';
 import { useStore } from '../store';
@@ -13,9 +13,11 @@ import { EASE, Enter, ND, Press, anim, tick, useMotion } from '../motion';
 import PriorityCard from './Prioridad';
 import { PALETTE } from '../theme';
 import Bonsai from '../Bonsai';
+import { useSync } from '../cloud';
+import { browserKind } from '../web';
 
 export default function Hoy() {
-  const { s, toggleMark } = useStore();
+  const { s, set, toggleMark } = useStore();
   const nav = useNav();
   const t = today();
   const [sheet, setSheet] = useState<Habit | null>(null);
@@ -79,6 +81,35 @@ export default function Hoy() {
     return `${freqLabel(h)} · ${totalMarks(s.marks, h)} en total`;
   };
 
+  // Primer día: invita a marcar. Después de la primera marca, «Guarda tu bonsái» (cuenta).
+  // Desde el segundo día, si no está instalada, «Tesela, a un toque» (pantalla de inicio).
+  const sync = useSync();
+  const firstDay = !!s.onboardedAt && s.onboardedAt === t && s.marks.length === 0 && habits.length > 0;
+  const [accountReady, setAccountReady] = useState(false);
+  const hasMarks = s.marks.length > 0;
+  useEffect(() => {
+    if (!hasMarks || accountReady) return;
+    const id = setTimeout(() => setAccountReady(true), 2200);
+    return () => clearTimeout(id);
+  }, [hasMarks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const kind = browserKind();
+  const inst = s.installNudge ?? { closed: 0 };
+  const installDue = !s.installedAt && kind !== 'installed' && kind !== 'desktop' && !!s.onboardedAt && s.onboardedAt < t
+    && (inst.closed === 0 || (inst.closed === 1 && !!inst.at && daysBetween(inst.at, t) >= 3));
+  const nudge = s.betaPending && !sync.userId && hasMarks && accountReady
+    ? { kind: 'cuenta', title: 'Guarda tu bonsái.', text: 'Conecta tu cuenta y lo tendrás en cualquier móvil.', action: 'Conectar',
+        onAction: () => { set((p) => ({ ...p, betaPending: false })); nav.push({ name: 'cuenta' }); }, onClose: () => set((p) => ({ ...p, betaPending: false })) }
+    : installDue
+      ? { kind: 'instalar', title: 'Tesela, a un toque.', text: kind.startsWith('inapp') ? 'Ábrela en tu navegador para añadirla.' : 'Añádela a tu pantalla de inicio.', action: 'Añadir',
+          onAction: () => nav.openInstall(), onClose: () => set((p) => ({ ...p, installNudge: { closed: (p.installNudge?.closed ?? 0) + 1, at: t } })) }
+      : null;
+
+  // Callbacks estables: así cada fila solo se redibuja cuando cambia algo suyo.
+  const toggleRef = useRef(onToggle); toggleRef.current = onToggle;
+  const navRef = useRef(nav); navRef.current = nav;
+  const toggleStable = useCallback((h: Habit) => toggleRef.current(h), []);
+  const openStable = useCallback((id: string) => navRef.current.push({ name: 'habit', id }), []);
+
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 52, paddingBottom: 120 }}>
@@ -120,6 +151,12 @@ export default function Hoy() {
 
         <Enter key={tab} dx={tab === 'h' ? -18 : 18} dy={0} duration={280}>
         {tab === 'h' ? (<>
+        {firstDay ? (
+          <Enter dy={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, marginLeft: 2 }}>
+            <Pulse />
+            <T v="body" style={{ fontSize: 15 }}>¿Ya has hecho alguno hoy? Márcalo.</T>
+          </Enter>
+        ) : null}
         {habits.length === 0 ? (
           <Press onPress={() => nav.openCreate('habit')} accessibilityRole="button">
             <Card><T v="body">Aquí van los hábitos que quieres construir. Empieza por uno.</T><T v="name" style={{ marginTop: 8 }}>Crear hábito</T></Card>
@@ -129,19 +166,7 @@ export default function Hoy() {
             {habits.map((h, i) => {
               const done = !!markOn(s.marks, h.id, t);
               const weekDone = h.freq.kind === 'weekly' && !done && weekCount(s.marks, h, t) >= weeklyTarget(h);
-              return (
-                <Enter key={h.id} delay={40 + i * 45}>
-                <View style={[{ backgroundColor: C.tarjeta, borderWidth: 1, borderColor: C.borde, borderRadius: 16, paddingVertical: 8, paddingLeft: 16, paddingRight: 6, flexDirection: 'row', alignItems: 'center', gap: 12 }, weekDone && { opacity: 0.6 }]}>
-                  <Dot color={h.color} />
-                  <Pressable style={{ flex: 1, minWidth: 0, paddingVertical: 2 }} onPress={() => nav.push({ name: 'habit', id: h.id })} accessibilityRole="button" accessibilityLabel={`Ver ${h.name}`}>
-                    <T v="name">{h.name}</T>
-                    <T v="small" numberOfLines={1}>{weekDone ? 'Cumplido esta semana' : meta(h)}</T>
-                  </Pressable>
-                  {h.shared ? <Avatars names={h.shared.members.map((m) => m.name)} /> : null}
-                  <CheckCircle color={h.color} done={done} label={done ? `Desmarcar ${h.name}` : `Marcar ${h.name}`} onPress={() => onToggle(h)} />
-                </View>
-                </Enter>
-              );
+              return <HabitRow key={h.id} h={h} i={i} done={done} weekDone={weekDone} sub={weekDone ? 'Cumplido esta semana' : meta(h)} onToggle={toggleStable} onOpen={openStable} />;
             })}
           </View>
         )}
@@ -189,8 +214,42 @@ export default function Hoy() {
         </Enter>
         </>)}
       </ScrollView>
+      {nudge ? <BottomNudge key={nudge.kind} {...nudge} /> : null}
       <MarkSheet habit={sheet} onClose={() => setSheet(null)} />
     </View>
+  );
+}
+
+// Punto dorado que late, para la invitación a marcar el primer día
+function Pulse() {
+  const { reduce } = useMotion();
+  const ref = useRef<any>(null);
+  useEffect(() => {
+    if (reduce) return;
+    const a = anim(ref.current, [{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: 1400, iterations: Infinity });
+    return () => a?.cancel();
+  }, [reduce]);
+  return <View ref={ref} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#f6d065' }} />;
+}
+
+// Aviso discreto abajo (no tapa la pantalla): cuenta o instalar
+function BottomNudge({ title, text, action, onAction, onClose }: { kind: string; title: string; text: string; action: string; onAction: () => void; onClose: () => void }) {
+  return (
+    <Enter dy={30} duration={480} style={{ position: 'absolute', left: 12, right: 12, bottom: 96 }}>
+      <View accessibilityRole="alert" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#1a1a1a', borderWidth: 1, borderColor: C.borde, borderRadius: 20, paddingVertical: 12, paddingLeft: 14, paddingRight: 8 }}>
+        <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: C.negro, borderWidth: 1, borderColor: C.borde, alignItems: 'center', justifyContent: 'center' }}>
+          <Image source={{ uri: './tree.png' }} style={{ width: 24, height: 20 }} resizeMode="contain" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <T v="name" style={{ fontSize: 14.5 }}>{title}</T>
+          <T v="small" style={{ fontSize: 13 }}>{text}</T>
+        </View>
+        <Press onPress={onAction} accessibilityRole="button" scaleTo={0.94} style={{ backgroundColor: C.hueso, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}>
+          <T style={{ fontFamily: F.texto, fontWeight: '700', fontSize: 13, color: C.negro }}>{action}</T>
+        </Press>
+        <Pressable onPress={onClose} accessibilityLabel="Ahora no" hitSlop={8} style={{ padding: 6 }}><T v="sec" style={{ fontSize: 15 }}>✕</T></Pressable>
+      </View>
+    </Enter>
   );
 }
 
@@ -254,3 +313,22 @@ function EmptyHero({ name, onCreate }: { name: string; onCreate: (k: 'habit' | '
     </View>
   );
 }
+
+// Fila de hábito: solo se vuelve a pintar si cambia el hábito, si se marca o si cambia su texto.
+const HabitRow = memo(function HabitRow({ h, i, done, weekDone, sub, onToggle, onOpen }: {
+  h: Habit; i: number; done: boolean; weekDone: boolean; sub: string; onToggle: (h: Habit) => void; onOpen: (id: string) => void;
+}) {
+  return (
+    <Enter delay={40 + i * 45}>
+      <View style={[{ backgroundColor: C.tarjeta, borderWidth: 1, borderColor: C.borde, borderRadius: 16, paddingVertical: 8, paddingLeft: 16, paddingRight: 6, flexDirection: 'row', alignItems: 'center', gap: 12 }, weekDone && { opacity: 0.6 }]}>
+        <Dot color={h.color} />
+        <Pressable style={{ flex: 1, minWidth: 0, paddingVertical: 2 }} onPress={() => onOpen(h.id)} accessibilityRole="button" accessibilityLabel={`Ver ${h.name}`}>
+          <T v="name">{h.name}</T>
+          <T v="small" numberOfLines={1}>{sub}</T>
+        </Pressable>
+        {h.shared ? <Avatars names={h.shared.members.map((m) => m.name)} /> : null}
+        <CheckCircle color={h.color} done={done} label={done ? `Desmarcar ${h.name}` : `Marcar ${h.name}`} onPress={() => onToggle(h)} />
+      </View>
+    </Enter>
+  );
+});

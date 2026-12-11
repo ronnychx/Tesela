@@ -2,6 +2,17 @@
 // Al publicar una versión: sube VERSION en web.ts y añade su entrada arriba del todo.
 export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
   {
+    v: 'beta 0.8',
+    fecha: '11 dic 2026',
+    items: [
+      'Al abrir Tesela por primera vez cada día, un mensaje según cómo vas: tu prioridad de ayer, la semana, el mes…',
+      'Bienvenida nueva: eliges hasta tres hábitos y fijas tu primera prioridad sin salir de ella.',
+      'Añadir Tesela a la pantalla de inicio, en un toque en Android y con una guía paso a paso en iPhone.',
+      'En Perfil, «Prepara tu Tesela» te dice qué falta y desaparece cuando lo tienes todo.',
+      'La app arranca y responde más rápido, y pesa menos.',
+    ],
+  },
+  {
     v: 'beta 0.7',
     fecha: '9 dic 2026',
     items: [

@@ -8,7 +8,7 @@ import { today } from '../dates';
 import { Enter } from '../motion';
 import { State } from '../types';
 import { pickTextFile, saveFile, VERSION } from '../web';
-import { InstallInfo, useInstall } from './Instalar';
+import { isStandalone } from '../web';
 import NovedadesSheet from './Novedades';
 import { useSync } from '../cloud';
 import { syncText } from './Cuenta';
@@ -16,10 +16,9 @@ import { syncText } from './Cuenta';
 export default function Ajustes() {
   const { s, set, setSettings, reset, replaceAll } = useStore();
   const nav = useNav();
-  const install = useInstall();
+  const installed = isStandalone() || !!s.installedAt;
   const [confirm, setConfirm] = useState<null | 'empty' | 'demo' | 'import'>(null);
   const [pending, setPending] = useState<State | null>(null);
-  const [showInstall, setShowInstall] = useState(false);
   const [news, setNews] = useState(false);
   const sync = useSync();
   const web = Platform.OS === 'web';
@@ -60,7 +59,13 @@ export default function Ajustes() {
         <Enter delay={40}>
           <Group title="Tú">
             <View style={{ padding: 14 }}>
-              <Field label="Nombre para el saludo" value={s.name} onChangeText={(v) => set((p) => ({ ...p, name: v }))} placeholder="Tu nombre" autoCapitalize="words" />
+              <Field label="Nombre" value={s.name} onChangeText={(v) => set((p) => ({ ...p, name: v }))} placeholder="Tu nombre" autoCapitalize="words" />
+              <T v="small" style={{ marginTop: 14, marginBottom: 8 }}>Género (para el saludo al abrir)</T>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {([['m', 'Hombre'], ['f', 'Mujer'], ['n', 'Prefiero no decirlo']] as const).map(([k, l]) => (
+                  <Chip key={k} label={l} active={s.gender === k} onPress={() => set((p) => ({ ...p, gender: k }))} />
+                ))}
+              </View>
             </View>
           </Group>
         </Enter>
@@ -90,9 +95,9 @@ export default function Ajustes() {
         {web ? (
           <Enter delay={120}>
             <Group title="App">
-              <Row label={install.installed ? 'Instalada en este dispositivo' : 'Instalar en el móvil'}
-                hint={install.installed ? 'Se abre a pantalla completa, como cualquier app.' : 'Icono en tu pantalla de inicio y datos a salvo.'}
-                onPress={install.installed ? undefined : () => setShowInstall(true)} last />
+              <Row label={installed ? 'Añadida a la pantalla de inicio' : 'Añadir a la pantalla de inicio'}
+                hint={installed ? 'Se abre a pantalla completa, como cualquier app.' : 'Icono en tu pantalla de inicio y datos a salvo.'}
+                onPress={installed ? undefined : () => nav.openInstall()} last />
             </Group>
           </Enter>
         ) : null}
@@ -132,9 +137,6 @@ export default function Ajustes() {
         </View>
       </Sheet>
       <NovedadesSheet visible={news} onClose={() => setNews(false)} />
-      <Sheet visible={showInstall} onClose={() => setShowInstall(false)}>
-        <InstallInfo onDone={() => setShowInstall(false)} />
-      </Sheet>
     </View>
   );
 }

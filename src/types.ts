@@ -56,4 +56,8 @@ export type State = {
   seenVersion?: string; // última versión cuyas novedades ha visto
   avatar?: string; // foto de perfil (imagen pequeña en data URL)
   betaPending?: boolean; // tiene pendiente ver el aviso de «esto es una beta» (solo usuarios nuevos)
+  gender?: 'm' | 'f' | 'n'; // para el saludo: «Bienvenido», «Bienvenida» u «Hola de nuevo»
+  onboardedAt?: string; // día en que terminó la bienvenida (AAAA-MM-DD)
+  installedAt?: string; // día en que se abrió por primera vez como app instalada (en cualquier dispositivo)
+  installNudge?: { closed: number; at?: string }; // veces que cerró el aviso de instalar, y cuándo
 };

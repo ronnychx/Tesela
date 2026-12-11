@@ -137,12 +137,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   setWeekStartPref(s.settings.weekStart);
 
+  // Guardado en el dispositivo: se agrupan los cambios seguidos (marcar tres hábitos = una escritura)
+  // y se guarda al momento si la app se cierra o pasa a segundo plano.
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flush = useRef(() => {});
+  flush.current = () => {
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
+    else return;
+    AsyncStorage.setItem(KEY, JSON.stringify(sRef.current)).catch(() => {});
+  };
   useEffect(() => {
     if (!loaded.current) return;
-    AsyncStorage.setItem(KEY, JSON.stringify(s)).catch(() => {});
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => flush.current(), 350);
     if (fromCloud.current) { fromCloud.current = false; return; }
     cloud.markDirty();
   }, [s]);
+  useEffect(() => {
+    const doc = (globalThis as any).document;
+    if (!doc) return;
+    const onHide = () => { if (doc.visibilityState === 'hidden') flush.current(); };
+    const now = () => flush.current();
+    doc.addEventListener('visibilitychange', onHide);
+    (globalThis as any).addEventListener?.('pagehide', now);
+    return () => { doc.removeEventListener('visibilitychange', onHide); (globalThis as any).removeEventListener?.('pagehide', now); };
+  }, []);
 
   // Cuenta y sincronización: arranca cuando ya se han leído los datos del dispositivo.
   useEffect(() => {

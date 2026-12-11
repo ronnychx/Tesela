@@ -54,10 +54,9 @@ export async function startCloud(c: Ctx) {
 
 // La app avisa de cada cambio local.
 export function markDirty() {
-  meta.dirty = true;
-  saveMeta();
+  if (!meta.dirty) { meta.dirty = true; saveMeta(); } // solo se escribe la primera vez
   if (!status.userId) return;
-  setStatus({ state: idle() });
+  if (status.state !== 'syncing' && status.state !== idle()) setStatus({ state: idle() });
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = setTimeout(() => { push(); }, 1200);
 }

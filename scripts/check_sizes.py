@@ -20,7 +20,7 @@ goals = [
 entries = [{"id": "e1", "goalId": "g1", "date": d(3), "amount": 1}, {"id": "e2", "goalId": "g3", "date": d(2), "amount": 12.5}]
 st = {"v": 1, "name": "Ronny", "habits": habits, "marks": marks, "goals": goals, "entries": entries,
       "priorities": [{"date": t.isoformat(), "text": "Enviar el portfolio a tres estudios", "done": False}],
-      "demo": False, "settings": {"weekStart": "lun", "reduceMotion": True}, "onboarded": True, "seenVersion": "beta 0.7"}
+      "demo": False, "settings": {"weekStart": "lun", "reduceMotion": True}, "onboarded": True, "seenVersion": "beta 0.8"}
 SIZES = [("320", 320, 568, True), ("375", 375, 667, True), ("430", 430, 932, True), ("768", 768, 1024, False), ("1280", 1280, 800, False)]
 errs = []
 with sync_playwright() as p:
@@ -28,7 +28,7 @@ with sync_playwright() as p:
     for name, w, h, mobile in SIZES:
         ctx = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=2 if w < 700 else 1, is_mobile=mobile, has_touch=mobile)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(f"{name}: {e}"))
-        pg.goto(URL); pg.evaluate("s => localStorage.setItem('tesela:v1', s)", json.dumps(st)); pg.reload(); pg.wait_for_timeout(2600)
+        pg.goto(URL); pg.evaluate("s => (localStorage.setItem('tesela:v1', s), localStorage.setItem('tesela:open', JSON.stringify({last: new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10), hist: []})))", json.dumps(st)); pg.reload(); pg.wait_for_timeout(2600)
         pg.screenshot(path=f"{OUT}/{name}-hoy.png")
         pg.get_by_role("tab", name="Recaps").click(); pg.wait_for_timeout(700); pg.screenshot(path=f"{OUT}/{name}-recaps.png")
         pg.get_by_role("tab", name="Perfil").click(); pg.wait_for_timeout(700); pg.screenshot(path=f"{OUT}/{name}-perfil.png")

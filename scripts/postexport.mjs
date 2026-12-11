@@ -23,6 +23,8 @@ const splash = IOS.filter(([w, h, r]) => fs.existsSync(p('splash', `ios-${w * r}
 
 const head = `
     <link rel="manifest" href="./manifest.json" />
+    <link rel="preload" href="./fonts/Haskoy-ExtraBold.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./fonts/Haskoy-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -49,12 +51,23 @@ ${splash}
       #boot img{width:96px;height:80px;--r:0%;-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 var(--r),transparent calc(var(--r) + 18%));mask-image:radial-gradient(circle at 50% 50%,#000 var(--r),transparent calc(var(--r) + 18%));animation:tgrow 1.4s cubic-bezier(.3,.1,.2,1) .15s forwards,tscale 1.4s cubic-bezier(.2,.8,.2,1) .15s both}
       @keyframes tgrow{to{--r:88%}}
       @keyframes tscale{from{transform:scale(.9)}to{transform:scale(1)}}
-      @media (prefers-reduced-motion:reduce){#boot img{animation:none;-webkit-mask-image:none;mask-image:none}}
+      /* Primera apertura del día: el bonsái espera a la frase */
+      #boot.wait img{animation:none;opacity:0}
+      #boot.wait.go img{opacity:1;animation:tgrow .65s cubic-bezier(.3,.1,.2,1) forwards,tscale .65s cubic-bezier(.2,.8,.2,1) both}
+      #boot .msg{position:absolute;left:30px;right:30px;top:50%;transform:translateY(-50%);text-align:center;font-family:Haskoy,system-ui,sans-serif;opacity:0;pointer-events:none}
+      #boot .msg b{display:block;font-weight:800;font-size:31px;line-height:1.1;letter-spacing:-.03em;color:#f4f2ec;text-wrap:balance}
+      #boot .msg span{display:block;margin-top:12px;font-size:16px;font-weight:500;line-height:1.35;color:#8f8f8f}
+      #boot .msg.gold span{color:#f6d065}
+      #boot .msg.in{animation:msgin .45s cubic-bezier(.2,.8,.2,1) forwards}
+      #boot .msg.out{animation:msgout .4s ease-in forwards}
+      @keyframes msgin{from{opacity:0;transform:translateY(calc(-50% + 14px));filter:blur(6px)}to{opacity:1;transform:translateY(-50%);filter:blur(0)}}
+      @keyframes msgout{from{opacity:1;transform:translateY(-50%);filter:blur(0)}to{opacity:0;transform:translateY(calc(-50% - 10px));filter:blur(6px)}}
+      @media (prefers-reduced-motion:reduce){#boot img,#boot.wait.go img{animation:none;-webkit-mask-image:none;mask-image:none}#boot .msg.in{animation:none;opacity:1}#boot .msg.out{animation:none;opacity:0}}
     </style>
 `;
 html = html.replace('</head>', head + '</head>');
 if (!html.includes('<div id="root"></div>')) throw new Error('No encuentro #root');
-html = html.replace('<div id="root"></div>', '<div id="root"></div>\n    <div id="boot" aria-hidden="true"><img src="./tree.png" alt="" /></div>');
+html = html.replace('<div id="root"></div>', '<div id="root"></div>\n    <div id="boot" aria-hidden="true"><img src="./tree.png" alt="" /></div>\n    <script>/* ¿Primera apertura del día? El bonsái espera a la frase (se decide antes de cargar la app) */try{var b=document.getElementById("boot"),o=JSON.parse(localStorage.getItem("tesela:v1")||"null"),p=JSON.parse(localStorage.getItem("tesela:open")||"{}"),n=new Date(),d=n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0");if(o&&o.onboarded&&p.last!==d)b.classList.add("wait")}catch(e){}</script>');
 
 // El prefijo «_» está reservado en el alojamiento de artifacts: el bundle pasa a ./js/
 const webJs = p('_expo', 'static', 'js', 'web');

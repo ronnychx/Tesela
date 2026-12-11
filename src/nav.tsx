@@ -11,6 +11,7 @@ type Nav = {
   openCreate: (kind?: 'habit' | 'goal') => void;
   openEdit: (kind: 'habit' | 'goal', id: string) => void;
   toast: (msg: string) => void;
+  openInstall: () => void; // guía para añadir Tesela a la pantalla de inicio
 };
 
 export const NavCtx = createContext<Nav | null>(null);
