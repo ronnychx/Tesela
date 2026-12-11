@@ -20,7 +20,7 @@ goals = [
 entries = [{"id": "e1", "goalId": "g1", "date": d(3), "amount": 1}, {"id": "e2", "goalId": "g3", "date": d(2), "amount": 12.5}]
 st = {"v": 1, "name": "Ronny", "habits": habits, "marks": marks, "goals": goals, "entries": entries,
       "priorities": [{"date": t.isoformat(), "text": "Enviar el portfolio a tres estudios", "done": False}],
-      "demo": False, "settings": {"weekStart": "lun", "reduceMotion": True}, "onboarded": True, "seenVersion": "beta 0.9"}
+      "demo": False, "settings": {"weekStart": "lun", "reduceMotion": True}, "onboarded": True, "seenVersion": "beta 0.10"}
 SIZES = [("320", 320, 568, True), ("375", 375, 667, True), ("430", 430, 932, True), ("768", 768, 1024, False), ("1280", 1280, 800, False)]
 errs = []
 with sync_playwright() as p:
@@ -32,7 +32,7 @@ with sync_playwright() as p:
         pg.screenshot(path=f"{OUT}/{name}-hoy.png")
         pg.get_by_role("tab", name="Recaps").click(); pg.wait_for_timeout(700); pg.screenshot(path=f"{OUT}/{name}-recaps.png")
         pg.get_by_role("tab", name="Perfil").click(); pg.wait_for_timeout(700); pg.screenshot(path=f"{OUT}/{name}-perfil.png")
-        pg.get_by_label("Crear hábito u objetivo").first.click(); pg.wait_for_timeout(700); pg.screenshot(path=f"{OUT}/{name}-crear.png")
+        pg.get_by_label("Crear hábito o meta").first.click(); pg.wait_for_timeout(700); pg.screenshot(path=f"{OUT}/{name}-crear.png")
         # ancho de la página = ancho de la ventana (sin desbordes)
         sw = pg.evaluate("document.documentElement.scrollWidth")
         print(name, "desborde horizontal:", sw > w, sw)

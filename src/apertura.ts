@@ -4,8 +4,8 @@
 // espera 3 aperturas y las de rotación no vuelven en las últimas 8. Sin el nombre del usuario.
 // Las 55 frases aprobadas el 11 dic están en tono-de-voz.md.
 import { State } from './types';
-import { addDays, DIAS, MESES, monthKey, prevMonth, today, weekday, weekDays, weekStart } from './dates';
-import { daysLeft, goalProgress, markOn, weekCount, weeklyTarget } from './stats';
+import { addDays, daysBetween, DIAS, MESES, monthKey, prevMonth, today, weekday, weekDays, weekStart } from './dates';
+import { markOn, weekCount, weeklyTarget } from './stats';
 
 export type Opening = { t: string; s: string; gold?: boolean; type: string; key: string };
 type Hist = { k: string; type: string; t: string; d: string };
@@ -46,10 +46,10 @@ export function pickOpening(s: State, now = new Date()): Opening {
   const pending = wd >= 3 ? weekly.find((h) => weekCount(s.marks, h, t) < weeklyTarget(h)) : undefined;
   const left = pending ? weeklyTarget(pending) - weekCount(s.marks, pending, t) : 0;
   const daysLeftWeek = 7 - wd;
-  // Objetivos
-  const goals = s.goals.filter((g) => !g.archived);
-  const goalDone = goals.find((g) => g.period !== 'deadline' && !!g.target && goalProgress(s.entries, g, y) >= g.target && goalProgress(s.entries, g, addDays(y, -1)) < g.target);
-  const goalSoon = goals.find((g) => g.period === 'deadline' && daysLeft(g) >= 1 && daysLeft(g) <= 7);
+  // Metas
+  const metaDone = s.metas.find((m) => m.closed?.how === 'done' && m.closed.date === y);
+  const metaSoon = s.metas.find((m) => !m.closed && m.date && daysBetween(t, m.date) >= 1 && daysBetween(t, m.date) <= 7);
+  const soonN = metaSoon?.date ? daysBetween(t, metaSoon.date) : 0;
   // Hábito creado ayer, primera semana, mejor mes
   const newHabit = habits.find((h) => h.createdAt === y);
   const start = s.onboardedAt ?? habits.map((h) => h.createdAt).sort()[0];
@@ -65,7 +65,7 @@ export function pickOpening(s: State, now = new Date()): Opening {
   const SIT: Sit[] = [
     { type: 'volviste', when: away >= 2 && away < 7, key: `volviste-${t}`, v: [['Qué bien verte.', '¿Retomamos?'], ['Has vuelto.', 'Seguimos donde lo dejaste.'], ['Tu bonsái te echaba de menos.', '¿Seguimos?']] },
     { type: 'volviste7', when: away >= 7, key: `volviste7-${t}`, v: [['Cuánto tiempo.', '¿Retomamos?'], ['Mira quién ha vuelto.', '¿Le damos?'], ['Tu bonsái sigue aquí.', 'Esperándote.']] },
-    { type: 'objetivo', when: !!goalDone, key: `objetivo-${goalDone?.id}`, v: [[`${goalDone?.name}, conseguido.`, 'Bien hecho.'], [`Ayer cerraste ${goalDone?.name}.`, 'A por el siguiente.']] },
+    { type: 'objetivo', when: !!metaDone, key: `meta-${metaDone?.id}`, v: [[`${metaDone?.name}, conseguida.`, 'Bien hecho.'], [`Ayer conseguiste ${metaDone?.name}.`, 'A por la siguiente.']] },
     { type: 'mes', when: dom === 1, key: `mes-${mk}`, v: [[`${cap(mes)}, bonsái nuevo.`, 'A llenarlo.'], [`Arranca ${mes}.`, 'Página en blanco.']] },
     { type: 'recapmes', when: dom >= 1 && dom <= 3 && monthCount(prevMonth(mk)) > 0, key: `recapmes-${mk}`, v: [[`${cap(mesAnt)} ya tiene recap.`, 'Échale un ojo.']] },
     { type: 'recap', when: wd === 6 && hr >= 18, key: `recap-${t}`, v: [['Semana cerrada.', 'Tu recap te espera.'], ['Domingo de recap.', 'Mira tu semana.']] },
@@ -77,7 +77,7 @@ export function pickOpening(s: State, now = new Date()): Opening {
     { type: 'prioab', when: !!prioY && !prioY.done && away === 1, key: `prioab-${y}`, gold: true, v: [['Tu prioridad de ayer sigue ahí.', '¿Hoy sí?'], ['Lo de ayer quedó pendiente.', 'Hoy es buen día.']] },
     { type: 'nuevo', when: !!newHabit, key: `nuevo-${newHabit?.id}`, v: [[`Primer día con ${newHabit?.name}.`, 'Hoy empieza de verdad.']] },
     { type: 'semana1', when: weekOne, key: 'semana1', v: [['Una semana con Tesela.', 'Tu bonsái ya tiene forma.']] },
-    { type: 'objfecha', when: !!goalSoon, key: `objfecha-${goalSoon?.id}-${t}`, v: [[`Faltan ${goalSoon ? daysLeft(goalSoon) : 0} días para ${goalSoon?.name}.`, 'Afinando.'], [`${goalSoon?.name} está a la vuelta.`, 'Llegas.']] },
+    { type: 'objfecha', when: !!metaSoon, key: `metafecha-${metaSoon?.id}-${t}`, v: [[soonN === 1 ? `Mañana es ${metaSoon?.name}.` : `Faltan ${soonN} días para ${metaSoon?.name}.`, 'Afinando.'], [`${metaSoon?.name} está a la vuelta.`, 'Llegas.']] },
     { type: 'semcumplido', when: !!earlyDone, key: `semcumplido-${earlyDone?.id}-${wk}`, v: [[`${earlyDone?.name}, semana cumplida.`, `Y aún es ${DIAS[wd]}.`]] },
     { type: 'semanal', when: !!pending, key: `semanal-${pending?.id}-${t}`,
       v: left === 1 ? [[`${pending?.name}: te queda una.`, `Tienes ${daysLeftWeek} ${daysLeftWeek === 1 ? 'día' : 'días'}.`], [`Una más de ${pending?.name} y semana cumplida.`]]

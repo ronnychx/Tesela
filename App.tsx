@@ -1,12 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
 import { StoreProvider, useStore } from './src/store';
 import { NavCtx, Route, Tab } from './src/nav';
 import { C, F } from './src/theme';
 import Hoy from './src/screens/Hoy';
-import Habitos from './src/screens/Habitos';
+import Metas from './src/screens/Metas';
+import MetaDetail from './src/screens/MetaDetail';
+import MetaTesela from './src/screens/MetaTesela';
+import { CerrarSheet, Conseguida, CrearMeta, ElegirSheet, UnirSheet } from './src/screens/MetaSheets';
+import { dueMeta } from './src/metas';
 import Recaps from './src/screens/Recaps';
 import Perfil from './src/screens/Perfil';
 import HabitDetail from './src/screens/HabitDetail';
@@ -30,13 +34,13 @@ const icon = (tab: Tab, color: string) => {
   return (
     <Svg width={22} height={22} viewBox="0 0 24 24">
       {tab === 'hoy' && (<><Circle cx={12} cy={12} r={8} {...p} /><Path d="M8.5 12.5l2.5 2.5 4.5-5" {...p} /></>)}
-      {tab === 'habitos' && (<><Rect x={3} y={3} width={8} height={8} rx={2} {...p} /><Rect x={13} y={3} width={8} height={8} rx={2} {...p} /><Rect x={3} y={13} width={8} height={8} rx={2} {...p} /><Rect x={13} y={13} width={8} height={8} rx={2} {...p} /></>)}
+      {tab === 'habitos' && (<><Path d="M6 21V4" {...p} /><Path d="M6 4h11l-2.5 4L17 12H6" {...p} /></>)}
       {tab === 'recaps' && <Path d="M4 20V10M10 20V4M16 20v-7M22 20H2" {...p} />}
       {tab === 'perfil' && (<><Circle cx={12} cy={8} r={4} {...p} /><Path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" {...p} /></>)}
     </Svg>
   );
 };
-const LABEL: Record<Tab, string> = { hoy: 'Hoy', habitos: 'Hábitos', recaps: 'Recaps', perfil: 'Perfil' };
+const LABEL: Record<Tab, string> = { hoy: 'Hoy', habitos: 'Metas', recaps: 'Recaps', perfil: 'Perfil' };
 
 function Shell() {
   const { ready, s, set } = useStore();
@@ -51,6 +55,11 @@ function Shell() {
   const [create, setCreate] = useState<{ open: boolean; kind: 'habit' | 'goal'; editId?: string }>({ open: false, kind: 'habit' });
   const [msg, setMsg] = useState('');
   const [installOpen, setInstallOpen] = useState(false);
+  const [chooser, setChooser] = useState(false);
+  const [metaSheet, setMetaSheet] = useState<{ open: boolean; editId?: string; withHabit?: string }>({ open: false });
+  const [unir, setUnir] = useState<string | null>(null);
+  const [cerrar, setCerrar] = useState<{ id: string | null; due?: boolean }>({ id: null });
+  const [party, setParty] = useState<string | null>(null);
   const fade = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -89,6 +98,11 @@ function Shell() {
     openEdit: (kind: 'habit' | 'goal', id: string) => setCreate({ open: true, kind, editId: id }),
     toast,
     openInstall: () => setInstallOpen(true),
+    openChooser: () => setChooser(true),
+    openMeta: (editId?: string, withHabit?: string) => setMetaSheet({ open: true, editId, withHabit }),
+    openUnir: (habitId: string) => setUnir(habitId),
+    openCerrar: (metaId: string, due?: boolean) => setCerrar({ id: metaId, due }),
+    celebrate: (metaId: string) => setParty(metaId),
   }), [tab, toast]);
   const closeCreate = useCallback(() => setCreate((c) => ({ ...c, open: false })), []);
 
@@ -96,9 +110,11 @@ function Shell() {
   let screen: React.ReactNode;
   if (top?.name === 'habit') screen = <HabitDetail id={top.id} />;
   else if (top?.name === 'goal') screen = <GoalDetail id={top.id} />;
+  else if (top?.name === 'meta') screen = <MetaDetail id={top.id} />;
+  else if (top?.name === 'metaTesela') screen = <MetaTesela id={top.id} />;
   else if (top?.name === 'ajustes') screen = <Ajustes />;
   else if (top?.name === 'cuenta') screen = <Cuenta />;
-  else screen = tab === 'hoy' ? <Hoy /> : tab === 'habitos' ? <Habitos /> : tab === 'recaps' ? <Recaps /> : <Perfil />;
+  else screen = tab === 'hoy' ? <Hoy /> : tab === 'habitos' ? <Metas /> : tab === 'recaps' ? <Recaps /> : <Perfil />;
 
   // Transición según el movimiento: entrar a un detalle desliza desde la derecha; volver, desde la izquierda.
   const depth = useRef(0);
@@ -117,11 +133,18 @@ function Shell() {
     return onInstallChange(() => { if (wasJustInstalled()) markInstalled(); });
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Al abrir (pasada la apertura y la bienvenida), si una meta ha llegado a su fecha, se pregunta «¿la conseguiste?».
+  useEffect(() => {
+    if (!ready || splash || onboarding || showNews) return;
+    const m = dueMeta(s);
+    if (m && !cerrar.id) setCerrar({ id: m.id, due: true });
+  }, [ready, splash, onboarding, showNews]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <NavCtx.Provider value={nav}>
       <View style={st.root}>
         <View style={[st.frame, { maxWidth: wide && !onboarding ? 940 : width >= 600 ? 600 : 480 }]}>
-        {wide && ready && !onboarding && !splash ? <SideRail tab={tab} onTab={nav.setTab} onCreate={() => nav.openCreate('habit')} /> : null}
+        {wide && ready && !onboarding && !splash ? <SideRail tab={tab} onTab={nav.setTab} onCreate={nav.openChooser} /> : null}
         <View style={st.app}>
           {onboarding ? (
             <Enter key="bienvenida" dy={0} duration={400} style={{ flex: 1 }}><Bienvenida /></Enter>
@@ -142,6 +165,11 @@ function Shell() {
           )}
           <CrearMemo open={create.open} initial={create.kind} editId={create.editId} onClose={closeCreate} />
           {update && !splash ? <UpdateBanner /> : null}
+          <ElegirSheet open={chooser} onClose={() => setChooser(false)} />
+          <CrearMeta open={metaSheet.open} editId={metaSheet.editId} withHabit={metaSheet.withHabit} onClose={() => setMetaSheet((m) => ({ ...m, open: false }))} />
+          <UnirSheet habitId={unir} onClose={() => setUnir(null)} />
+          <CerrarSheet metaId={cerrar.id} due={cerrar.due} onClose={() => setCerrar({ id: null })} />
+          <Conseguida metaId={party} onClose={() => setParty(null)} />
           <InstalarGuia visible={installOpen} onClose={() => setInstallOpen(false)} onInstalled={markInstalled} />
           <NovedadesSheet solo visible={showNews} onClose={() => set((p) => ({ ...p, seenVersion: VERSION }))} />
           {splash ? <Splash ready={ready} onDone={() => setSplash(false)} /> : null}
@@ -153,11 +181,11 @@ function Shell() {
 }
 
 // Barra de pestañas: solo se vuelve a pintar al cambiar de pestaña.
-const TabBar = React.memo(function TabBar({ tab, nav }: { tab: Tab; nav: { setTab: (t: Tab) => void; openCreate: (k?: 'habit' | 'goal') => void } }) {
+const TabBar = React.memo(function TabBar({ tab, nav }: { tab: Tab; nav: { setTab: (t: Tab) => void; openChooser: () => void } }) {
   return (
     <View style={st.tabbar} accessibilityRole="tablist">
       {(['hoy', 'habitos'] as Tab[]).map((t) => <TabBtn key={t} t={t} active={tab === t} onPress={() => nav.setTab(t)} />)}
-      <Press onPress={() => nav.openCreate('habit')} accessibilityRole="button" accessibilityLabel="Crear hábito u objetivo" scaleTo={0.86} style={st.plus}>
+      <Press onPress={nav.openChooser} accessibilityRole="button" accessibilityLabel="Crear hábito o meta" scaleTo={0.86} style={st.plus}>
         <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M12 5v14M5 12h14" stroke={C.negro} strokeWidth={2.4} strokeLinecap="round" /></Svg>
       </Press>
       {(['recaps', 'perfil'] as Tab[]).map((t) => <TabBtn key={t} t={t} active={tab === t} onPress={() => nav.setTab(t)} />)}
@@ -199,7 +227,7 @@ function SideRail({ tab, onTab, onCreate }: { tab: Tab; onTab: (t: Tab) => void;
           </Press>
         );
       })}
-      <Press onPress={onCreate} accessibilityRole="button" accessibilityLabel="Crear hábito u objetivo" scaleTo={0.96} style={st.railCreate}>
+      <Press onPress={onCreate} accessibilityRole="button" accessibilityLabel="Crear hábito o meta" scaleTo={0.96} style={st.railCreate}>
         <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M12 5v14M5 12h14" stroke={C.negro} strokeWidth={2.6} strokeLinecap="round" /></Svg>
         <Text style={{ color: C.negro, fontFamily: F.texto, fontWeight: '500', fontSize: 15 }}>Crear</Text>
       </Press>

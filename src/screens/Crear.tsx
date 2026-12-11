@@ -4,7 +4,8 @@ import { useStore } from '../store';
 import { Enter } from '../motion';
 import { useNav } from '../nav';
 import { Btn, Chip, Field, Grad, Sheet, T } from '../ui';
-import { C, COLOR_KEYS, ColorKey, PALETTE } from '../theme';
+import { C, COLOR_KEYS, ColorKey, PALETTE, baseOf } from '../theme';
+import { openMetas } from '../metas';
 import { addDays, iso, today } from '../dates';
 
 type Kind = 'habit' | 'goal';
@@ -19,7 +20,7 @@ const parseDate = (txt: string) => {
 };
 
 export default function Crear({ open, initial, editId, onClose }: { open: boolean; initial: Kind; editId?: string; onClose: () => void }) {
-  const { s, addHabit, addGoal, updateHabit, updateGoal } = useStore();
+  const { s, addHabit, addGoal, updateHabit, updateGoal, linkHabit } = useStore();
   const nav = useNav();
   const [kind, setKind] = useState<Kind>(initial);
   const [name, setName] = useState('');
@@ -31,16 +32,17 @@ export default function Crear({ open, initial, editId, onClose }: { open: boolea
   const [target, setTarget] = useState('');
   const [date, setDate] = useState('');
   const [err, setErr] = useState('');
+  const [metaId, setMetaId] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     if (!open) return;
-    setKind(initial); setName(''); setUnit(''); setTarget(''); setDate(''); setErr('');
-    setDaily(true); setTimes(3); setPeriod('month');
+    setKind('habit'); setName(''); setUnit(''); setTarget(''); setDate(''); setErr('');
+    setDaily(true); setTimes(3); setPeriod('month'); setMetaId(undefined);
     // Editar: se rellena con lo que ya hay
     const h = editId && initial === 'habit' ? s.habits.find((x) => x.id === editId) : undefined;
     const g = editId && initial === 'goal' ? s.goals.find((x) => x.id === editId) : undefined;
     if (h) {
-      setName(h.name); setColor(h.color); setUnit(h.unit ?? '');
+      setName(h.name); setColor(h.color); setUnit(h.unit ?? ''); setMetaId(openMetas(s).some((m) => m.id === h.metaId) ? h.metaId : undefined);
       if (h.freq.kind === 'weekly') { setDaily(false); setTimes(h.freq.times); }
       return;
     }
@@ -61,8 +63,12 @@ export default function Crear({ open, initial, editId, onClose }: { open: boolea
     if (!name.trim()) return setErr('Ponle un nombre.');
     if (kind === 'habit') {
       const data = { name: name.trim(), color, freq: daily ? { kind: 'daily' as const } : { kind: 'weekly' as const, times }, unit: unit.trim() || undefined };
-      if (editing) { updateHabit(editId!, data); nav.toast('Cambios guardados.'); }
-      else { addHabit(data); nav.toast(`${name.trim()}: hábito creado.`); }
+      if (editing) {
+        updateHabit(editId!, data);
+        const was = s.habits.find((x) => x.id === editId)?.metaId;
+        if ((was && openMetas(s).some((m) => m.id === was) ? was : undefined) !== metaId) linkHabit(editId!, metaId ?? null);
+        nav.toast('Cambios guardados.');
+      } else { addHabit({ ...data, metaId }); nav.toast(`${name.trim()}: hábito creado.`); }
     } else {
       const n = parseFloat(target.replace(',', '.'));
       if (period !== 'deadline' && !(n > 0)) return setErr('Pon una meta con número, por ejemplo 3.');
@@ -82,27 +88,32 @@ export default function Crear({ open, initial, editId, onClose }: { open: boolea
 
   return (
     <Sheet visible={open} onClose={onClose}>
-      <T v="h2" style={{ fontSize: 24 }}>{editing ? (kind === 'habit' ? 'Editar hábito' : 'Editar objetivo') : 'Crear'}</T>
-      {!editing ? (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Chip label="Hábito" active={kind === 'habit'} onPress={() => setKind('habit')} />
-          <Chip label="Objetivo" active={kind === 'goal'} onPress={() => setKind('goal')} />
+      <T v="h2" style={{ fontSize: 24 }}>{editing ? 'Editar hábito' : 'Nuevo hábito'}</T>
+      <Field label="Nombre" value={name} onChangeText={(v) => { setName(v); setErr(''); }}
+        placeholder="Correr, Leer, Escribir…" autoFocus={!editing} />
+
+      {openMetas(s).length ? (
+        <View style={{ gap: 8 }}>
+          <T v="small">¿Hacia qué meta va?</T>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Chip label="Ninguna" active={!metaId} onPress={() => setMetaId(undefined)} />
+            {openMetas(s).map((m) => <Chip key={m.id} label={m.name} active={metaId === m.id} onPress={() => setMetaId(m.id)} />)}
+          </View>
+          {metaId ? <T v="small">Toma un tono del color de la meta.</T> : null}
         </View>
       ) : null}
-      <Field label="Nombre" value={name} onChangeText={(v) => { setName(v); setErr(''); }}
-        placeholder={kind === 'habit' ? 'Gym, Leer, Running…' : 'Leer 3 libros, Hyrox…'} autoFocus={!editing} />
 
-      <View style={{ gap: 8 }}>
+      {metaId ? null : <View style={{ gap: 8 }}>
         <T v="small">Color</T>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           {COLOR_KEYS.map((k) => (
-            <Pressable key={k} onPress={() => setColor(k)} accessibilityRole="button" accessibilityLabel={PALETTE[k].name} accessibilityState={{ selected: color === k }}
+            <Pressable key={k} onPress={() => setColor(k)} accessibilityRole="button" accessibilityLabel={PALETTE[k].name} accessibilityState={{ selected: baseOf(color) === k }}
               style={{ width: 40, height: 40, borderRadius: 999, padding: 3, borderWidth: 2, borderColor: color === k ? C.hueso : 'transparent' }}>
               <Grad color={k} w={'100%'} h={30} r={15} />
             </Pressable>
           ))}
         </View>
-      </View>
+      </View>}
 
       <Enter key={kind} dx={kind === 'habit' ? -16 : 16} dy={0} duration={260} style={{ gap: 14 }}>
       {kind === 'habit' ? (

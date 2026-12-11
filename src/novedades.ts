@@ -2,6 +2,17 @@
 // Al publicar una versión: sube VERSION en web.ts y añade su entrada arriba del todo.
 export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
   {
+    v: 'beta 0.10',
+    fecha: '11 dic 2026',
+    items: [
+      'Llegan las metas: lo que quieres conseguir. Tus hábitos van hacia ellas y llevan tonos de su color.',
+      'La pestaña Hábitos pasa a ser Metas: cada meta con sus hábitos dentro, y los sueltos abajo.',
+      'Cuando llega la fecha, Tesela te pregunta si la conseguiste. Sin culpa: puedes moverla o dejarla.',
+      'Al conseguir una meta, te llevas su Tesela: su historia en frases, para compartir.',
+      'Los objetivos de antes se han convertido en metas.',
+    ],
+  },
+  {
     v: 'beta 0.9',
     fecha: '11 dic 2026',
     items: [

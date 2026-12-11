@@ -13,6 +13,19 @@ export type Habit = {
   shared?: { members: Member[]; since: string };
   createdAt: string;
   archived?: boolean;
+  metaId?: string; // meta hacia la que va (una sola). Su color es un tono del de la meta
+};
+
+// Meta: algo que quieres conseguir. Sin números: se cierra una vez (conseguida o dejada).
+export type Meta = {
+  id: string;
+  name: string;
+  why?: string; // «¿para qué?», opcional
+  date?: string; // fecha opcional (AAAA-MM-DD)
+  color: ColorKey; // color base; sus hábitos llevan tonos de él
+  createdAt: string;
+  closed?: { date: string; how: 'done' | 'left'; habits?: string[] }; // habits: los que iban hacia ella al cerrarla
+  askedOn?: string; // último día en que se preguntó «¿la conseguiste?» al llegar la fecha
 };
 
 export type Mark = { habitId: string; date: string; value?: number; note?: string; at?: string }; // at: momento en que se marcó (ISO), solo si se marcó el mismo día
@@ -44,7 +57,8 @@ export type State = {
   name: string;
   habits: Habit[];
   marks: Mark[];
-  goals: Goal[];
+  metas: Meta[];
+  goals: Goal[]; // objetivos antiguos: se convierten en metas al cargar
   entries: GoalEntry[];
   priorities: Priority[];
   demo: boolean;

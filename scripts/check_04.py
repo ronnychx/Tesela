@@ -14,7 +14,7 @@ with sync_playwright() as p:
     pg.goto(URL); pg.wait_for_timeout(2400)
     pg.get_by_label("Empezar", exact=True).click(); pg.wait_for_timeout(300)
     pg.get_by_label("Tu nombre").fill("Ronny"); pg.get_by_label("Continuar").click(); pg.wait_for_timeout(300)
-    pg.get_by_label("Ponerme en forma").click(); pg.wait_for_timeout(600)
+    pg.get_by_label("Aún no lo sé").click(); pg.wait_for_timeout(600)
     pg.get_by_label("Me olvido").click(); pg.wait_for_timeout(600)
     pg.get_by_label("Lo creo a mi manera").click(); pg.wait_for_timeout(900)
     pg.screenshot(path=f"{OUT}/01-crear-tras-bienvenida.png")
@@ -35,7 +35,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(2200)
     log("prioridad hecha:", pg.get_by_label("Desmarcar prioridad").count() == 1)
     # Crear y editar hábito
-    pg.get_by_label("Crear tu primer hábito u objetivo").click(); pg.wait_for_timeout(500)
+    pg.get_by_label("Crear tu primer hábito").click(); pg.wait_for_timeout(500)
     pg.get_by_role("textbox", name="Nombre").fill("Corer"); pg.get_by_label("Crear", exact=True).last.click(); pg.wait_for_timeout(900)
     pg.get_by_label("Ver Corer").click(); pg.wait_for_timeout(500)
     pg.get_by_label("Editar", exact=True).click(); pg.wait_for_timeout(500)

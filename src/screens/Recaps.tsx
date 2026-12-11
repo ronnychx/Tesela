@@ -8,6 +8,8 @@ import { monthRecap, weekRecap } from '../recap';
 import { ColorKey } from '../theme';
 import { Enter, Press, useMotion } from '../motion';
 import Bonsai from '../Bonsai';
+import { closedMetas, fecha } from '../metas';
+import { useNav } from '../nav';
 import { composeStory } from '../story';
 import { isIOS } from '../web';
 import { toPng } from 'html-to-image';
@@ -17,6 +19,7 @@ const GOLD = '#f6d065';
 
 export default function Recaps() {
   const { s, setSettings } = useStore();
+  const nav = useNav();
   const { reduce } = useMotion();
   const t = today();
   const [mode, setMode] = useState<'month' | 'week'>('month');
@@ -191,6 +194,22 @@ export default function Recaps() {
             <T v="small" style={{ textAlign: 'center', marginTop: 4 }}>El bonsái se llena con tus marcas{mode === 'month' ? ' del mes' : ' de la semana'}. Lleno, habrías hecho todo lo que te propusiste.</T>
           </>
         )}
+        {closedMetas(s).filter((m) => m.closed!.how === 'done').length ? (
+          <View style={{ gap: 8, marginTop: 18 }}>
+            <T v="label">Teselas de tus metas</T>
+            {closedMetas(s).filter((m) => m.closed!.how === 'done').map((m) => (
+              <Press key={m.id} onPress={() => nav.push({ name: 'metaTesela', id: m.id })} accessibilityRole="button" accessibilityLabel={`Ver la Tesela de ${m.name}`} scaleTo={0.98}
+                style={{ borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(241,236,196,0.07)', borderWidth: 1, borderColor: 'rgba(241,236,196,0.22)' }}>
+                <Dot color={m.color} />
+                <View style={{ flex: 1 }}>
+                  <T v="name">{m.name}</T>
+                  <T v="small">Conseguida el {fecha(m.closed!.date)}</T>
+                </View>
+                <T v="small" style={{ color: C.crema }}>Ver</T>
+              </Press>
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
 
       <Modal visible={!!img} transparent animationType="fade" onRequestClose={() => setImg(null)}>

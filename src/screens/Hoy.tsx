@@ -1,20 +1,21 @@
-import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Circle as SvgCircle, Stop } from 'react-native-svg';
 import { useStore } from '../store';
 import { useNav } from '../nav';
-import { Avatars, Bar, Card, CheckCircle, Dot, Segments, T } from '../ui';
+import { Avatars, Card, CheckCircle, Dot, T } from '../ui';
 import { C, F } from '../theme';
-import { daysBetween, shortDate, today } from '../dates';
-import { daysLeft, freqLabel, goalProgress, markOn, timeElapsedPct, totalMarks, weekCount, weeklyTarget } from '../stats';
+import { daysBetween, today } from '../dates';
+import { freqLabel, markOn, totalMarks, weekCount, weeklyTarget } from '../stats';
 import { ColorKey } from '../theme';
 import { Habit } from '../types';
 import MarkSheet from './MarkSheet';
-import { EASE, Enter, ND, Press, anim, tick, useMotion } from '../motion';
+import { Enter, ND, Press, anim, tick, useMotion } from '../motion';
 import PriorityCard from './Prioridad';
 import { PALETTE } from '../theme';
 import Bonsai from '../Bonsai';
 import { useSync } from '../cloud';
+import { metaOf, openMetas } from '../metas';
 import { browserKind } from '../web';
 
 export default function Hoy() {
@@ -25,18 +26,7 @@ export default function Hoy() {
 
   const prio = s.priorities.find((p) => p.date === t);
   const habits = s.habits.filter((h) => !h.archived);
-  const goals = s.goals.filter((g) => !g.archived);
-  const empty = habits.length === 0 && goals.length === 0;
-  const doneToday = habits.filter((h) => markOn(s.marks, h.id, t)).length;
-  const [tab, setTab] = useState<'h' | 'o'>('h');
-  const [tabW, setTabW] = useState(0);
-  const pill = useRef<any>(null);
-  const firstTab = useRef(true);
-  useLayoutEffect(() => {
-    if (firstTab.current) { firstTab.current = false; return; }
-    const d = Math.max(0, tabW / 2 - 4);
-    if (!reduce) anim(pill.current, [{ transform: `translateX(${tab === 'h' ? d : 0}px) scaleX(1)` }, { transform: `translateX(${tab === 'h' ? d * 0.35 : d * 0.65}px) scaleX(1.06)`, offset: 0.5 }, { transform: `translateX(${tab === 'h' ? 0 : d}px) scaleX(1)` }], { duration: 340, easing: EASE });
-  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const empty = habits.length === 0 && openMetas(s).length === 0;
   const { height } = useWindowDimensions();
   const { reduce } = useMotion();
 
@@ -113,6 +103,7 @@ export default function Hoy() {
   const navRef = useRef(nav); navRef.current = nav;
   const toggleStable = useCallback((h: Habit) => toggleRef.current(h), []);
   const openStable = useCallback((id: string) => navRef.current.push({ name: 'habit', id }), []);
+  const metaStable = useCallback((id: string) => navRef.current.push({ name: 'meta', id }), []);
 
   return (
     <View style={{ flex: 1 }}>
@@ -125,7 +116,7 @@ export default function Hoy() {
             </Press>
           ) : null}
         </View>
-        {empty ? <EmptyHero name={s.name} onCreate={(k) => nav.openCreate(k)} /> : null}
+        {empty ? <EmptyHero name={s.name} onCreate={(k) => (k === 'goal' ? nav.openMeta() : nav.openCreate('habit'))} /> : null}
 
         {empty ? null : (
           <View style={{ alignItems: 'center', marginTop: -4, marginBottom: 18 }}>
@@ -147,20 +138,6 @@ export default function Hoy() {
         <PriorityCard />
 
         {empty ? null : (<>
-        <View accessibilityRole="tablist" onLayout={(e) => setTabW(e.nativeEvent.layout.width)}
-          style={{ flexDirection: 'row', backgroundColor: C.tarjeta, borderWidth: 1, borderColor: C.borde, borderRadius: 14, padding: 3, marginBottom: 10 }}>
-          {/* la pastilla blanca se desliza a la pestaña elegida */}
-          <View ref={pill} pointerEvents="none" style={{ position: 'absolute', top: 3, bottom: 3, left: 3, width: Math.max(0, tabW / 2 - 4), borderRadius: 11, backgroundColor: C.hueso, transform: [{ translateX: tab === 'h' ? 0 : Math.max(0, tabW / 2 - 4) }] }} />
-          {([['h', `Hábitos · ${doneToday}/${habits.length}`], ['o', `Objetivos · ${goals.length}`]] as const).map(([k, label]) => (
-            <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}
-              style={{ flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: 'center' }}>
-              <T style={{ fontFamily: F.texto, fontWeight: '500', fontSize: 14, color: tab === k ? C.negro : C.texto2 }}>{label}</T>
-            </Pressable>
-          ))}
-        </View>
-
-        <Enter key={tab} dx={tab === 'h' ? -18 : 18} dy={0} duration={280}>
-        {tab === 'h' ? (<>
         {firstDay ? (
           <Enter dy={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, marginLeft: 2 }}>
             <Pulse />
@@ -176,52 +153,14 @@ export default function Hoy() {
             {habits.map((h, i) => {
               const done = !!markOn(s.marks, h.id, t);
               const weekDone = h.freq.kind === 'weekly' && !done && weekCount(s.marks, h, t) >= weeklyTarget(h);
-              return <HabitRow key={h.id} h={h} i={i} done={done} weekDone={weekDone} sub={weekDone ? 'Cumplido esta semana' : meta(h)} onToggle={toggleStable} onOpen={openStable} />;
+              const m = metaOf(s, h);
+              // con meta, el texto se acorta para que quepa «hacia …»
+              const sub = weekDone ? (m ? 'Semana cumplida' : 'Cumplido esta semana') : m && !h.shared ? (h.freq.kind === 'weekly' ? `${weekCount(s.marks, h, t)} de ${h.freq.times} esta semana` : 'Cada día') : meta(h);
+              return <HabitRow key={h.id} h={h} i={i} done={done} weekDone={weekDone} sub={sub} metaId={m?.id} metaName={m?.name} onToggle={toggleStable} onOpen={openStable} onMeta={metaStable} />;
             })}
           </View>
         )}
 
-        </>) : (<>
-        {goals.length === 0 ? (
-          <Press onPress={() => nav.openCreate('goal')} accessibilityRole="button">
-            <Card><T v="body">Una meta con número o con fecha: «3 libros este mes», «Hyrox el 13 de marzo».</T><T v="name" style={{ marginTop: 8 }}>Crear objetivo</T></Card>
-          </Press>
-        ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {goals.map((g, i) => {
-              const p = goalProgress(s.entries, g, t);
-              return (
-                <Press key={g.id} onPress={() => nav.push({ name: 'goal', id: g.id })} wrapStyle={{ width: '48.7%', flexGrow: 1 }} accessibilityRole="button" accessibilityLabel={`Ver ${g.name}`}>
-                  <Enter delay={120 + i * 50}>
-                  <Card style={{ gap: 8 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Dot color={g.color} size={8} />
-                      <T v="small" numberOfLines={1} style={{ flex: 1 }}>{g.period === 'deadline' && g.deadline ? `${g.name} · ${shortDate(g.deadline)}` : g.name}</T>
-                    </View>
-                    {g.period === 'deadline' ? (
-                      <>
-                        <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 26, letterSpacing: -0.8, color: C.hueso }}>
-                          {Math.max(0, daysLeft(g))}<T v="sec" style={{ fontSize: 15 }}> días</T>
-                        </T>
-                        <Bar pct={timeElapsedPct(g)} color={g.color} h={5} />
-                      </>
-                    ) : (
-                      <>
-                        <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 26, letterSpacing: -0.8, color: C.hueso }}>
-                          {String(Math.round(p * 10) / 10).replace('.', ',')}<T v="sec" style={{ fontSize: 15 }}> de {g.target} {g.unit ?? ''}</T>
-                        </T>
-                        {g.target && g.target <= 10 ? <Segments total={g.target} filled={p} color={g.color} /> : <Bar pct={g.target ? (p / g.target) * 100 : 0} color={g.color} h={5} />}
-                      </>
-                    )}
-                  </Card>
-                  </Enter>
-                </Press>
-              );
-            })}
-          </View>
-        )}
-        </>)}
-        </Enter>
         </>)}
       </ScrollView>
       {nudge ? <BottomNudge key={nudge.kind} {...nudge} /> : null}
@@ -289,7 +228,7 @@ function EmptyHero({ name, onCreate }: { name: string; onCreate: (k: 'habit' | '
         {name ? <T v="accent" style={{ fontSize: big, lineHeight: big + 6 }}>{name}.</T> : null}
         <T v="h1" style={{ fontSize: big, lineHeight: big + 4, marginTop: 2 }}>¿Empezamos?</T>
         <T v="sec" style={{ marginTop: short ? 8 : 12, fontSize: short ? 15 : 16, lineHeight: short ? 21 : 23, maxWidth: 340 }}>
-          Un hábito que quieras construir o un objetivo con número. Con uno basta para empezar.
+          Un hábito que quieras construir o una meta que quieras conseguir. Con uno basta para empezar.
         </T>
       </Enter>
       <Enter delay={220} dy={16} style={{ alignItems: 'center', marginTop: short ? 16 : 36, transform: short ? [{ scale: 0.86 }] : undefined }}>
@@ -309,7 +248,7 @@ function EmptyHero({ name, onCreate }: { name: string; onCreate: (k: 'habit' | '
               <SvgCircle cx={52} cy={52} r={49} stroke="url(#heroRing)" strokeWidth={4} fill="none" />
             </Svg>
           </Animated.View>
-          <Press onPress={() => onCreate('habit')} accessibilityRole="button" accessibilityLabel="Crear tu primer hábito u objetivo" scaleTo={0.88}
+          <Press onPress={() => onCreate('habit')} accessibilityRole="button" accessibilityLabel="Crear tu primer hábito" scaleTo={0.88}
             style={{ width: 88, height: 88, borderRadius: 88, backgroundColor: '#f4f2ec', alignItems: 'center', justifyContent: 'center' }}>
             <Svg width={34} height={34} viewBox="0 0 24 24"><Path d="M12 5v14M5 12h14" stroke="#0a0a0a" strokeWidth={2.4} strokeLinecap="round" /></Svg>
           </Press>
@@ -317,7 +256,7 @@ function EmptyHero({ name, onCreate }: { name: string; onCreate: (k: 'habit' | '
         <View style={{ flexDirection: 'row', gap: 18, marginTop: short ? 8 : 14 }}>
           <Pressable onPress={() => onCreate('habit')} accessibilityRole="button" accessibilityLabel="Crear hábito"><T v="name" style={{ color: '#8f8f8f' }}>Un hábito</T></Pressable>
           <T v="name" style={{ color: '#3a3a3a' }}>·</T>
-          <Pressable onPress={() => onCreate('goal')} accessibilityRole="button" accessibilityLabel="Crear objetivo"><T v="name" style={{ color: '#8f8f8f' }}>Un objetivo</T></Pressable>
+          <Pressable onPress={() => onCreate('goal')} accessibilityRole="button" accessibilityLabel="Crear meta"><T v="name" style={{ color: '#8f8f8f' }}>Una meta</T></Pressable>
         </View>
       </Enter>
     </View>
@@ -325,8 +264,9 @@ function EmptyHero({ name, onCreate }: { name: string; onCreate: (k: 'habit' | '
 }
 
 // Fila de hábito: solo se vuelve a pintar si cambia el hábito, si se marca o si cambia su texto.
-const HabitRow = memo(function HabitRow({ h, i, done, weekDone, sub, onToggle, onOpen }: {
-  h: Habit; i: number; done: boolean; weekDone: boolean; sub: string; onToggle: (h: Habit) => void; onOpen: (id: string) => void;
+const HabitRow = memo(function HabitRow({ h, i, done, weekDone, sub, metaId, metaName, onToggle, onOpen, onMeta }: {
+  h: Habit; i: number; done: boolean; weekDone: boolean; sub: string; metaId?: string; metaName?: string;
+  onToggle: (h: Habit) => void; onOpen: (id: string) => void; onMeta: (id: string) => void;
 }) {
   return (
     <Enter delay={40 + i * 45}>
@@ -335,7 +275,14 @@ const HabitRow = memo(function HabitRow({ h, i, done, weekDone, sub, onToggle, o
         <Dot color={h.color} />
         <Pressable style={{ flex: 1, minWidth: 0, paddingVertical: 2 }} onPress={() => onOpen(h.id)} accessibilityRole="button" accessibilityLabel={`Ver ${h.name}`}>
           <T v="name">{h.name}</T>
-          <T v="small" numberOfLines={1}>{sub}</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
+            <T v="small" numberOfLines={1} style={{ flexShrink: 1 }}>{sub}{metaName ? ' · hacia' : ''}</T>
+            {metaName && metaId ? (
+              <Pressable onPress={() => onMeta(metaId)} hitSlop={{ top: 12, bottom: 12, left: 4, right: 8 }} accessibilityRole="link" accessibilityLabel={`Ver la meta ${metaName}`} style={{ flexShrink: 0, maxWidth: 130, marginLeft: 4 }}>
+                <T v="small" numberOfLines={1} style={{ color: PALETTE[h.color].a, fontWeight: '500' }}>{metaName}</T>
+              </Pressable>
+            ) : null}
+          </View>
         </Pressable>
         {h.shared ? <Avatars names={h.shared.members.map((m) => m.name)} /> : null}
         <CheckCircle color={h.color} glow done={done} label={done ? `Desmarcar ${h.name}` : `Marcar ${h.name}`} onPress={() => onToggle(h)} />

@@ -4,7 +4,8 @@ import Svg, { Circle, Polyline } from 'react-native-svg';
 import { useStore } from '../store';
 import { Stagger } from '../motion';
 import { useNav } from '../nav';
-import { Avatars, BackIcon, Btn, Card, Dot, Grad, Sheet, T } from '../ui';
+import { Avatars, BackIcon, Btn, Card, Chevron, Dot, Grad, Sheet, T } from '../ui';
+import { metaOf } from '../metas';
 import { C, F, PALETTE } from '../theme';
 import { addDays, weekLabels, longDate, monthKey, monthName, shortDate, today, weekDays, weekStart } from '../dates';
 import { freqLabel, habitMonth, markOn, marksOf, totalMarks, weekCount } from '../stats';
@@ -55,6 +56,18 @@ export default function HabitDetail({ id }: { id: string }) {
           <T v="sec">{h.shared ? 'Compartido · ' : 'Hábito · '}{freqLabel(h).toLowerCase()}</T>
         </View>
         <T v="h1" style={{ fontSize: 40, lineHeight: 42 }}>{h.name}</T>
+        {(() => {
+          const m = metaOf(s, h);
+          return m ? (
+            <Pressable onPress={() => nav.push({ name: 'meta', id: m.id })} accessibilityRole="link" accessibilityLabel={`Ver la meta ${m.name}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, marginTop: -6 }}>
+              <T v="sec">Va hacia</T><T v="name" style={{ color: color.a }}>{m.name}</T><Chevron />
+            </Pressable>
+          ) : (
+            <Pressable onPress={() => nav.openUnir(h.id)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, marginTop: -6 }}>
+              <T v="sec">Sin meta ·</T><T v="name">Unir a una meta</T>
+            </Pressable>
+          );
+        })()}
 
         <Card style={{ padding: 18, borderRadius: 20 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>

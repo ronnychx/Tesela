@@ -38,7 +38,7 @@ export default function Perfil() {
   const ready2 = installed && !!sync.userId;
   const t = today();
   const thisMonth = s.marks.filter((m) => monthKey(m.date) === monthKey(t)).length;
-  const first = [...s.habits.map((h) => h.createdAt), ...s.goals.map((g) => g.createdAt)].sort()[0];
+  const first = [...s.habits.map((h) => h.createdAt), ...s.metas.map((m) => m.createdAt)].sort()[0];
   const initial = (s.name.trim()[0] ?? 'T').toUpperCase();
   const firstColor = s.habits[0]?.color ?? 'arena';
 
@@ -83,7 +83,7 @@ export default function Perfil() {
 
       <Enter delay={70}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          {[[s.marks.length, 'marcas'], [thisMonth, 'este mes'], [s.habits.length + s.goals.length, 'en marcha']].map(([n, l]) => (
+          {[[s.marks.length, 'marcas'], [thisMonth, 'este mes'], [s.habits.filter((h) => !h.archived).length + s.metas.filter((m) => !m.closed).length, 'en marcha']].map(([n, l]) => (
             <Card key={String(l)} style={{ flex: 1 }}>
               <CountUp value={Number(n)} style={{ fontFamily: F.display, fontWeight: '800', fontSize: 26, color: C.hueso }} />
               <T v="small">{l}</T>

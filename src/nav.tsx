@@ -1,7 +1,7 @@
 import React, { createContext, useContext } from 'react';
 
 export type Tab = 'hoy' | 'habitos' | 'recaps' | 'perfil';
-export type Route = { name: 'tabs' } | { name: 'habit'; id: string } | { name: 'goal'; id: string } | { name: 'ajustes' } | { name: 'cuenta' };
+export type Route = { name: 'tabs' } | { name: 'habit'; id: string } | { name: 'goal'; id: string } | { name: 'meta'; id: string } | { name: 'metaTesela'; id: string } | { name: 'ajustes' } | { name: 'cuenta' };
 
 type Nav = {
   tab: Tab;
@@ -12,6 +12,11 @@ type Nav = {
   openEdit: (kind: 'habit' | 'goal', id: string) => void;
   toast: (msg: string) => void;
   openInstall: () => void; // guía para añadir Tesela a la pantalla de inicio
+  openChooser: () => void; // el +: ¿hábito o meta?
+  openMeta: (editId?: string, withHabit?: string) => void; // crear o editar una meta
+  openUnir: (habitId: string) => void; // ¿hacia qué meta va este hábito?
+  openCerrar: (metaId: string, due?: boolean) => void; // ¿la conseguiste?
+  celebrate: (metaId: string) => void; // meta conseguida
 };
 
 export const NavCtx = createContext<Nav | null>(null);

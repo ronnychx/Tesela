@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Goal, Habit, Mark, Settings, State } from './types';
-import { DEFAULT_SETTINGS, emptyState, normalize } from './state';
+import { Goal, Habit, Mark, Meta, Settings, State } from './types';
+import { toneOf } from './theme';
+import { DEFAULT_SETTINGS, emptyState, goalsToMetas, normalize } from './state';
 import * as cloud from './cloud';
 export { DEFAULT_SETTINGS, emptyState, normalize };
 import { addDays, monthKey, setWeekStartPref, today, weekday } from './dates';
@@ -59,10 +60,10 @@ export const makeDemo = (): State => {
     { goalId: 'libros', date: `${mk}-01` > t ? t : `${mk}-01`, amount: 1 },
     { goalId: 'posts', date: t, amount: 1 },
   ];
-  return {
-    v: 1, name: 'Alex', habits, marks, goals, entries, demo: true, settings: { ...DEFAULT_SETTINGS }, onboarded: true,
+  return goalsToMetas({
+    v: 1, name: 'Alex', habits, marks, metas: [], goals, entries, demo: true, settings: { ...DEFAULT_SETTINGS }, onboarded: true,
     priorities: [{ date: t, text: 'Enviar el presupuesto a la gestoría', done: false }],
-  };
+  });
 };
 
 // Valida una copia importada: tiene que parecer datos de Tesela.
@@ -89,6 +90,7 @@ export const stripDemo = (st: State): State => ({
   habits: st.habits.filter((h) => !DEMO_HABITS.includes(h.id)),
   marks: st.marks.filter((m) => !DEMO_HABITS.includes(m.habitId)),
   goals: st.goals.filter((g) => !DEMO_GOALS.includes(g.id)),
+  metas: st.metas.filter((m) => !DEMO_GOALS.includes(m.id)),
   entries: st.entries.filter((e) => !DEMO_GOALS.includes(e.goalId)),
   priorities: st.priorities.filter((p) => p.text !== DEMO_PRIORITY),
 });
@@ -101,18 +103,41 @@ type Ctx = {
   saveMark: (habitId: string, date: string, value?: number, note?: string) => void;
   setPriority: (text: string) => void;
   togglePriority: () => void;
-  addHabit: (h: Omit<Habit, 'id' | 'createdAt'>) => void;
+  addHabit: (h: Omit<Habit, 'id' | 'createdAt'>) => string;
+  addMeta: (m: Omit<Meta, 'id' | 'createdAt'>, habitIds: string[], fresh?: Omit<Habit, 'id' | 'createdAt' | 'color'>[]) => string;
+  updateMeta: (id: string, patch: Partial<Omit<Meta, 'id' | 'createdAt'>>) => void;
+  linkHabit: (habitId: string, metaId: string | null) => void;
+  closeMeta: (id: string, how: 'done' | 'left') => void;
+  reopenMeta: (id: string) => void;
   addGoal: (g: Omit<Goal, 'id' | 'createdAt'>) => void;
   updateHabit: (id: string, patch: Partial<Omit<Habit, 'id' | 'createdAt'>>) => void;
   updateGoal: (id: string, patch: Partial<Omit<Goal, 'id' | 'createdAt'>>) => void;
   addEntry: (goalId: string, amount: number) => void;
-  remove: (kind: 'habit' | 'goal', id: string) => void;
+  remove: (kind: 'habit' | 'goal' | 'meta', id: string) => void;
   reset: (demo: boolean) => void;
   setSettings: (p: Partial<Settings>) => void;
   replaceAll: (st: State) => void;
 };
 
 const StoreCtx = createContext<Ctx | null>(null);
+
+// Los hábitos de una meta llevan tonos de su color, en el orden en que se unieron: el de la meta, claro, intenso…
+export const retone = (st: State): State => {
+  const byMeta = new Map(st.metas.map((m) => [m.id, m]));
+  const n = new Map<string, number>();
+  let changed = false;
+  const habits = st.habits.map((h) => {
+    const m = h.metaId ? byMeta.get(h.metaId) : undefined;
+    if (!m) return h;
+    const i = n.get(m.id) ?? 0;
+    n.set(m.id, i + 1);
+    const color = toneOf(m.color, i);
+    if (color === h.color) return h;
+    changed = true;
+    return { ...h, color };
+  });
+  return changed ? { ...st, habits } : st;
+};
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [s, setS] = useState<State>(() => emptyState());
@@ -201,20 +226,42 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         })),
       togglePriority: () =>
         set((p) => ({ ...p, priorities: p.priorities.map((x) => (x.date === today() ? { ...x, done: !x.done } : x)) })),
-      addHabit: (h) => set((p) => ({ ...p, habits: [...p.habits, { ...h, id: uid(), createdAt: today() }] })),
+      addHabit: (h) => {
+        const id = uid();
+        set((p) => retone({ ...p, habits: [...p.habits, { ...h, id, createdAt: today() }] }));
+        return id;
+      },
+      addMeta: (m, habitIds, fresh = []) => {
+        const id = uid();
+        set((p) => retone({
+          ...p,
+          metas: [...p.metas, { ...m, id, createdAt: today() }],
+          habits: [
+            ...p.habits.map((h) => (habitIds.includes(h.id) ? { ...h, metaId: id } : h)),
+            ...fresh.map((h) => ({ ...h, color: m.color, metaId: id, id: uid(), createdAt: today() })),
+          ],
+        }));
+        return id;
+      },
+      updateMeta: (id, patch) => set((p) => retone({ ...p, metas: p.metas.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
+      linkHabit: (habitId, metaId) => set((p) => retone({ ...p, habits: p.habits.map((h) => (h.id === habitId ? { ...h, metaId: metaId ?? undefined } : h)) })),
+      closeMeta: (id, how) => set((p) => ({ ...p, metas: p.metas.map((m) => (m.id === id ? { ...m, closed: { date: today(), how, habits: p.habits.filter((h) => h.metaId === id).map((h) => h.id) } } : m)) })),
+      reopenMeta: (id) => set((p) => ({ ...p, metas: p.metas.map((m) => (m.id === id ? { ...m, closed: undefined } : m)) })),
       addGoal: (g) => set((p) => ({ ...p, goals: [...p.goals, { ...g, id: uid(), createdAt: today() }] })),
       updateHabit: (id, patch) => set((p) => ({ ...p, habits: p.habits.map((h) => (h.id === id ? { ...h, ...patch } : h)) })),
       updateGoal: (id, patch) => set((p) => ({ ...p, goals: p.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)) })),
       addEntry: (goalId, amount) => set((p) => ({ ...p, entries: [...p.entries, { id: uid(), goalId, date: today(), amount }] })),
       remove: (kind, id) =>
         set((p) =>
-          kind === 'habit'
+          kind === 'meta'
+            ? { ...p, metas: p.metas.filter((m) => m.id !== id), habits: p.habits.map((h) => (h.metaId === id ? { ...h, metaId: undefined } : h)), deleted: [...(p.deleted ?? []), id] }
+            : kind === 'habit'
             ? { ...p, habits: p.habits.filter((h) => h.id !== id), marks: p.marks.filter((m) => m.habitId !== id), deleted: [...(p.deleted ?? []), id] }
             : { ...p, goals: p.goals.filter((g) => g.id !== id), entries: p.entries.filter((e) => e.goalId !== id), deleted: [...(p.deleted ?? []), id] },
         ),
       // Al borrar todo se recuerdan los ids para que otro dispositivo no los vuelva a traer.
       reset: (demo) => setS((p) => {
-        const gone = [...(p.deleted ?? []), ...p.habits.map((h) => h.id), ...p.goals.map((g) => g.id)];
+        const gone = [...(p.deleted ?? []), ...p.habits.map((h) => h.id), ...p.goals.map((g) => g.id), ...p.metas.map((m) => m.id)];
         return demo ? { ...makeDemo(), settings: p.settings, deleted: gone, seenVersion: p.seenVersion } : { ...emptyState(p.name), settings: p.settings, onboarded: true, deleted: gone, seenVersion: p.seenVersion };
       }),
       setSettings: (patch) => set((p) => ({ ...p, settings: { ...p.settings, ...patch } })),

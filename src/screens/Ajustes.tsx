@@ -46,7 +46,7 @@ export default function Ajustes() {
     ? { t: '¿Borrar todo?', d: 'Hábitos, objetivos y marcas desaparecen de este móvil. No se puede deshacer.', ok: 'Borrar todo' }
     : confirm === 'demo'
       ? { t: '¿Cargar datos de ejemplo?', d: 'Sustituyen lo que tienes ahora. Haz antes una copia si quieres conservarlo.', ok: 'Cargar ejemplo' }
-      : { t: '¿Restaurar esta copia?', d: `Trae ${pending?.habits.length ?? 0} hábitos, ${pending?.goals.length ?? 0} objetivos y ${pending?.marks.length ?? 0} marcas, y sustituye lo que hay ahora.`, ok: 'Restaurar' };
+      : { t: '¿Restaurar esta copia?', d: `Trae ${pending?.habits.length ?? 0} hábitos, ${(pending?.metas.length ?? 0) + (pending?.goals.length ?? 0)} metas y ${pending?.marks.length ?? 0} marcas, y sustituye lo que hay ahora.`, ok: 'Restaurar' };
 
   return (
     <View style={{ flex: 1 }}>

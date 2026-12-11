@@ -1,10 +1,11 @@
 // Estado de Tesela: valores por defecto, migración de versiones antiguas y fusión entre dispositivos.
-import { GoalEntry, Settings, State } from './types';
+import { GoalEntry, Meta, Settings, State } from './types';
+import { baseOf } from './theme';
 
 export const DEFAULT_SETTINGS: Settings = { weekStart: 'lun', reduceMotion: false };
 
 export const emptyState = (name = ''): State => ({
-  v: 1, name, habits: [], marks: [], goals: [], entries: [], priorities: [], demo: false,
+  v: 1, name, habits: [], marks: [], metas: [], goals: [], entries: [], priorities: [], demo: false,
   settings: { ...DEFAULT_SETTINGS }, onboarded: false,
 });
 
@@ -16,6 +17,7 @@ export const normalize = (raw: any): State => {
     ...raw,
     habits: Array.isArray(raw?.habits) ? raw.habits : [],
     marks: Array.isArray(raw?.marks) ? raw.marks : [],
+    metas: Array.isArray(raw?.metas) ? raw.metas : [],
     goals: Array.isArray(raw?.goals) ? raw.goals : [],
     entries: Array.isArray(raw?.entries) ? raw.entries : [],
     priorities: Array.isArray(raw?.priorities) ? raw.priorities : [],
@@ -25,9 +27,23 @@ export const normalize = (raw: any): State => {
   st.entries = withEntryIds(st.entries);
   st.deleted = Array.isArray(raw?.deleted) ? raw.deleted : [];
   if (typeof raw?.onboarded !== 'boolean') st.onboarded = st.habits.length > 0 || st.goals.length > 0 || !!st.name;
-  return st;
+  return goalsToMetas(st);
 };
 
+
+// Los objetivos (de número) dejan de existir: cada uno pasa a ser una meta con el mismo nombre, sin el número.
+// La meta conserva el id del objetivo, así no se duplica al juntar datos de otro dispositivo.
+export const goalsToMetas = (st: State): State => {
+  if (!st.goals.length) return st;
+  const have = new Set(st.metas.map((m) => m.id));
+  const gone = new Set(st.deleted ?? []);
+  const metas: Meta[] = [...st.metas];
+  st.goals.forEach((g) => {
+    if (have.has(g.id) || gone.has(g.id) || g.archived) return;
+    metas.push({ id: g.id, name: g.name, color: baseOf(g.color), date: g.period === 'deadline' ? g.deadline : undefined, createdAt: g.createdAt });
+  });
+  return { ...st, metas, goals: [], entries: [] };
+};
 
 // Las aportaciones antiguas no tenían id: se le da uno estable (igual en todos los dispositivos).
 const withEntryIds = (list: GoalEntry[]): GoalEntry[] => {
@@ -42,7 +58,7 @@ const withEntryIds = (list: GoalEntry[]): GoalEntry[] => {
 };
 
 export const hasContent = (s: State) =>
-  s.habits.length > 0 || s.goals.length > 0 || s.marks.length > 0 || s.priorities.length > 0;
+  s.habits.length > 0 || s.metas.length > 0 || s.goals.length > 0 || s.marks.length > 0 || s.priorities.length > 0;
 
 // Junta dos versiones de los datos. Si algo está en las dos, gana `a` (la de este dispositivo).
 export const mergeStates = (a: State, b: State): State => {
@@ -55,6 +71,7 @@ export const mergeStates = (a: State, b: State): State => {
   };
   const habits = union(a.habits, b.habits, (h) => h.id).filter((h) => !del.has(h.id));
   const goals = union(a.goals, b.goals, (g) => g.id).filter((g) => !del.has(g.id));
+  const metas = union(a.metas ?? [], b.metas ?? [], (m) => m.id).filter((m) => !del.has(m.id));
   const hIds = new Set(habits.map((h) => h.id));
   const gIds = new Set(goals.map((g) => g.id));
   return {
@@ -67,11 +84,12 @@ export const mergeStates = (a: State, b: State): State => {
     onboardedAt: [a.onboardedAt, b.onboardedAt].filter(Boolean).sort()[0],
     demo: false,
     habits,
+    metas,
     goals,
     marks: union(a.marks, b.marks, (m) => `${m.habitId}|${m.date}`).filter((m) => hIds.has(m.habitId)),
     entries: union(withEntryIds(a.entries), withEntryIds(b.entries), (e) => e.id!).filter((e) => gIds.has(e.goalId)),
     priorities: union(a.priorities, b.priorities, (p) => p.date),
     deleted: [...del],
-  };
+  } as State;
 };
 

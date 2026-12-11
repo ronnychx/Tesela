@@ -14,12 +14,20 @@ import { VERSION } from '../web';
 // Bienvenida de primera vez: una pregunta por pantalla, respuesta con un toque.
 // (Cuenta y notificaciones llegarán con el servidor.)
 
-const FOCUS = [
-  { id: 'forma', label: 'Ponerme en forma' },
-  { id: 'aprender', label: 'Aprender más' },
-  { id: 'constancia', label: 'Ser más constante' },
-  { id: 'cabeza', label: 'Tener la cabeza en orden' },
+// Ideas para la primera meta (y de qué van, para sugerir hábitos)
+const IDEAS = [
+  { label: 'Correr una carrera', focus: 'forma' },
+  { label: 'Aprobar un examen', focus: 'aprender' },
+  { label: 'Sacar un proyecto', focus: 'constancia' },
+  { label: 'Estar más en calma', focus: 'cabeza' },
 ];
+const guessFocus = (t: string) => {
+  const x = t.toLowerCase();
+  if (/(corr|carrera|marat|hyrox|gym|forma|kilo|peso|nadar|bici|triatl|fuerza|músculo|musculo)/.test(x)) return 'forma';
+  if (/(examen|oposici|idioma|inglés|ingles|estudi|aprend|curso|tesis|carrera de|grado|master|máster)/.test(x)) return 'aprender';
+  if (/(calma|medit|ansied|dormir|estrés|estres|paz|cabeza)/.test(x)) return 'cabeza';
+  return 'constancia';
+};
 const OBSTACLE = [
   { id: 'olvido', label: 'Me olvido', tip: 'Instala Tesela en tu pantalla de inicio, cerca de las apps que más abres.' },
   { id: 'tiempo', label: 'No encuentro tiempo', tip: 'Te sugerimos menos veces por semana. Luego puedes subirlo.' },
@@ -62,7 +70,7 @@ const fromTimes = (n: number): Frequency => (n >= 7 ? { kind: 'daily' } : { kind
 const STEPS = 6;
 
 export default function Bienvenida() {
-  const { s, set, addHabit, setPriority } = useStore();
+  const { s, set, addHabit, addMeta, setPriority } = useStore();
   const nav = useNav();
   const { reduce } = useMotion();
   const [step, setStep] = useState(0);
@@ -70,6 +78,7 @@ export default function Bienvenida() {
   const [name, setName] = useState(s.name);
   const [gender, setGender] = useState<'m' | 'f' | 'n' | undefined>(s.gender);
   const [focus, setFocus] = useState<string>('');
+  const [metaName, setMetaName] = useState('');
   const [obstacle, setObstacle] = useState<string>('');
   const [picked, setPicked] = useState<Sug[]>([]);
   const [sugs, setSugs] = useState<Sug[]>([]);
@@ -87,7 +96,8 @@ export default function Bienvenida() {
   const finish = (after?: () => void) => {
     const t = today();
     set((p) => ({ ...p, name: name.trim(), gender, focus: focus || undefined, obstacle: obstacle || undefined, onboarded: true, onboardedAt: p.onboardedAt ?? t, seenVersion: VERSION, betaPending: true }));
-    picked.forEach((h) => addHabit(h));
+    if (metaName.trim()) addMeta({ name: metaName.trim(), color: 'ambar' }, [], picked.map((h) => ({ name: h.name, freq: h.freq, unit: h.unit })));
+    else picked.forEach((h) => addHabit(h));
     if (prioSet && prio.trim()) setPriority(prio.trim());
     after?.();
   };
@@ -126,17 +136,30 @@ export default function Bienvenida() {
         </View>
       </>
     );
-  } else if (step === 2 || step === 3) {
-    const opts = step === 2 ? FOCUS : OBSTACLE;
-    const cur = step === 2 ? focus : obstacle;
+  } else if (step === 2) {
     body = (
       <>
-        <T v="h1">{step === 2 ? '¿Qué persigues?' : '¿Qué suele frenarte?'}</T>
-        <T v="sec" style={{ marginTop: 8, marginBottom: 20 }}>{step === 2 ? 'Lo principal. Luego puedes ir a por todo.' : 'A todos nos frena algo.'}</T>
+        <T v="h1">¿Qué quieres conseguir?</T>
+        <T v="sec" style={{ marginTop: 8, marginBottom: 20 }}>Algo a lo que vayan tus hábitos. Una carrera, un examen, un proyecto. Puedes cambiarlo cuando quieras.</T>
+        <Field label="Tu meta" value={metaName} onChangeText={(v) => { setMetaName(v); setFocus(''); }} placeholder="Hyrox Madrid, aprobar la oposición…"
+          returnKeyType="next" onSubmitEditing={() => metaName.trim() && (setFocus(focus || guessFocus(metaName)), go(3))} />
+        <T v="small" style={{ marginTop: 18, marginBottom: 8 }}>Ideas</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {IDEAS.map((o) => <Chip key={o.label} label={o.label} active={metaName === o.label} onPress={() => { setMetaName(o.label); setFocus(o.focus); }} />)}
+        </View>
+      </>
+    );
+  } else if (step === 3) {
+    const opts = OBSTACLE;
+    const cur = obstacle;
+    body = (
+      <>
+        <T v="h1">¿Qué suele frenarte?</T>
+        <T v="sec" style={{ marginTop: 8, marginBottom: 20 }}>A todos nos frena algo.</T>
         <View style={{ gap: 10 }}>
           {opts.map((o, i) => (
             <Enter key={o.id} delay={60 + i * 50}>
-              <Press onPress={() => { if (step === 2) { setFocus(o.id); setTimeout(() => go(3), 160); } else { setObstacle(o.id); setTimeout(() => toHabits(o.id), 160); } }}
+              <Press onPress={() => { setObstacle(o.id); setTimeout(() => toHabits(o.id), 160); }}
                 accessibilityRole="button" accessibilityLabel={o.label}
                 style={{ borderWidth: 1, borderColor: cur === o.id ? C.hueso : C.borde, backgroundColor: cur === o.id ? C.hueso : C.tarjeta, borderRadius: 16, paddingVertical: 18, paddingHorizontal: 18 }}>
                 <T v="name" style={{ fontSize: 17, color: cur === o.id ? C.negro : C.hueso }}>{o.label}</T>
@@ -150,7 +173,7 @@ export default function Bienvenida() {
     body = (
       <>
         <T v="h1">Tus hábitos.</T>
-        <T v="sec" style={{ marginTop: 8, marginBottom: tip ? 10 : 16 }}>Elige hasta 3. Toca la frecuencia para cambiarla.</T>
+        <T v="sec" style={{ marginTop: 8, marginBottom: tip ? 10 : 16 }}>Elige hasta 3{metaName.trim() ? `; irán hacia «${metaName.trim()}»` : ''}. Toca la frecuencia para cambiarla.</T>
         {tip ? <T v="accent" style={{ fontSize: 16, lineHeight: 22, marginBottom: 14, color: C.crema }}>{tip}</T> : null}
         <View style={{ gap: 8 }}>
           {sugs.map((h, i) => {
@@ -205,6 +228,11 @@ export default function Bienvenida() {
     <View style={{ gap: 6 }}>
       <Btn title="Continuar" onPress={() => go(2)} />
       <Btn title="Prefiero no decirlo" kind="ghost" onPress={() => { setName(''); go(2); }} />
+    </View>
+  ) : step === 2 ? (
+    <View style={{ gap: 6 }}>
+      <Btn title="Continuar" onPress={() => { setFocus(focus || guessFocus(metaName)); go(3); }} disabled={!metaName.trim()} />
+      <Btn title="Aún no lo sé" kind="ghost" onPress={() => { setMetaName(''); setFocus('constancia'); go(3); }} />
     </View>
   ) : step === 4 ? (
     <View style={{ gap: 6 }}>

@@ -15,7 +15,7 @@ with sync_playwright() as p:
     pg.get_by_label("Tu nombre").fill("Ronny"); pg.screenshot(path=f"{out}/04-nombre.png")
     pg.get_by_label("Continuar").click(); pg.wait_for_timeout(500)
     pg.screenshot(path=f"{out}/05-persigues.png")
-    pg.get_by_label("Ponerme en forma").click(); pg.wait_for_timeout(700)
+    pg.get_by_role("button", name="Correr una carrera").click(); pg.wait_for_timeout(300); pg.get_by_label("Continuar").click(); pg.wait_for_timeout(700)
     pg.get_by_label("Me olvido").click(); pg.wait_for_timeout(700)
     pg.screenshot(path=f"{out}/06-primer-habito.png")
     pg.get_by_label("Elegir Gym").click(); pg.wait_for_timeout(300)
@@ -47,7 +47,7 @@ with sync_playwright() as p:
     # Reabrir: datos persisten y no sale la bienvenida
     pg.reload(); pg.wait_for_timeout(2600)
     log("tras recargar, Gym sigue:", pg.get_by_label("Desmarcar Gym").count()==1, "| sin bienvenida:", pg.get_by_label("Empezar", exact=True).count()==0)
-    pg.get_by_label("Crear hábito u objetivo").click(); pg.wait_for_timeout(120); pg.screenshot(path=f"{out}/14-sheet-anim.png")
+    pg.get_by_label("Crear hábito o meta").click(); pg.wait_for_timeout(120); pg.screenshot(path=f"{out}/14-sheet-anim.png")
     pg.wait_for_timeout(600); pg.screenshot(path=f"{out}/15-sheet.png")
     b.close()
 print("errores:", errs)
