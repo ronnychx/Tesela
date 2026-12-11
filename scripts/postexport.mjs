@@ -67,7 +67,7 @@ ${splash}
 `;
 html = html.replace('</head>', head + '</head>');
 if (!html.includes('<div id="root"></div>')) throw new Error('No encuentro #root');
-html = html.replace('<div id="root"></div>', '<div id="root"></div>\n    <div id="boot" aria-hidden="true"><img src="./tree.png" alt="" /></div>\n    <script>/* ¿Primera apertura del día? El bonsái espera a la frase (se decide antes de cargar la app) */try{var b=document.getElementById("boot"),o=JSON.parse(localStorage.getItem("tesela:v1")||"null"),p=JSON.parse(localStorage.getItem("tesela:open")||"{}"),n=new Date(),d=n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0");if(o&&o.onboarded&&p.last!==d)b.classList.add("wait")}catch(e){}</script>');
+html = html.replace('<div id="root"></div>', '<div id="root"></div>\n    <div id="boot" aria-hidden="true"><img src="./tree.png" alt="" /></div>\n    <script>/* ¿Primera apertura del día? El bonsái espera a la frase (se decide antes de cargar la app) */try{var b=document.getElementById("boot"),o=JSON.parse(localStorage.getItem("tesela:v1")||"null"),p=JSON.parse(localStorage.getItem("tesela:open")||"{}"),n=new Date(),d=n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0");if(o&&o.onboarded&&(p.last!==d||/[?&]apertura/.test(location.search)))b.classList.add("wait")}catch(e){}</script>');
 
 // El prefijo «_» está reservado en el alojamiento de artifacts: el bundle pasa a ./js/
 const webJs = p('_expo', 'static', 'js', 'web');
