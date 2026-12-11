@@ -51,8 +51,9 @@ export default function Hoy() {
   const fill = doneMarks
     .sort((a, b) => (a.m!.at ?? '').localeCompare(b.m!.at ?? ''))
     .map(({ h }) => ({ habit: h, share: 1 / Math.max(1, due.length) }));
-  // Brillos: los colores de lo último que has hecho hoy, como mucho dos, detrás del bonsái.
-  const glowColors = [...new Set(fill.map((f) => f.habit.color))].slice(-2);
+  // Brillos: un color por cada cosa hecha hoy, en el orden en que se marcó, detrás del bonsái.
+  const glowColors = [...new Set(fill.map((f) => f.habit.color))];
+  const allColors = [...new Set(due.map((h) => h.color))];
 
   // Días seguidos sin ninguna marca justo antes de hoy (0 si ayer hubo algo o si nunca ha marcado nada).
   const pauseBefore = () => {
@@ -128,7 +129,7 @@ export default function Hoy() {
 
         {empty ? null : (
           <View style={{ alignItems: 'center', marginTop: -4, marginBottom: 18 }}>
-            <Glows colors={glowColors} gold={!!prio?.done} />
+            <Glows colors={glowColors} all={allColors} gold={!!prio?.done} progress={due.length ? dueDone / due.length : 0} reduce={reduce} />
             <Bonsai fill={fill} width={height < 620 ? 92 : height < 720 ? 124 : 156} reduce={reduce} gold={prio?.done ? 1 : 0} />
             <Enter key={`${dueDone}/${due.length}`} dy={6} duration={260} scale={0.96} style={{ marginTop: 8 }}>
             {due.length === 0 || dueDone === due.length ? (
@@ -363,17 +364,39 @@ function Tint({ color }: { color: ColorKey }) {
   );
 }
 
-// Luz de lo hecho hoy detrás del bonsái: una mancha por color (y dorada si la prioridad está cumplida).
-function Glows({ colors, gold }: { colors: ColorKey[]; gold: boolean }) {
-  const spots: { key: string; a: string; b: string; x: number; y: number; size: number; o: number }[] = colors.map((c, i) => ({
-    key: c, a: PALETTE[c].a, b: PALETTE[c].b, x: colors.length === 1 ? 0 : i === 0 ? -80 : 85, y: i === 0 ? -10 : 30, size: 330, o: 0.42,
-  }));
-  if (gold) spots.push({ key: 'oro', a: '#f6d065', b: '#e9b53f', x: 0, y: -40, size: 260, o: 0.3 });
+// Luz de lo hecho hoy detrás del bonsái. Cada color tiene su sitio fijo (el orden en que se marcó)
+// y entra o sale fundiéndose; cuanto más llevas hecho, más luz.
+const SLOTS = [{ x: -80, y: -10 }, { x: 85, y: 30 }, { x: 10, y: -70 }, { x: -60, y: 70 }, { x: 70, y: -40 }, { x: 0, y: 40 }];
+function Glows({ colors, all, gold, progress, reduce }: { colors: ColorKey[]; all: ColorKey[]; gold: boolean; progress: number; reduce: boolean }) {
+  const slot = useRef(new Map<string, number>());
+  // hueco para cada color hecho: conserva el suyo; los nuevos cogen el primero libre
+  const taken = new Set<number>();
+  colors.forEach((c) => {
+    const had = slot.current.get(c);
+    if (had !== undefined && !taken.has(had)) { taken.add(had); return; }
+    let i = 0; while (taken.has(i) || [...slot.current].some(([k, v]) => v === i && colors.includes(k as ColorKey) && k !== c)) i++;
+    slot.current.set(c, i); taken.add(i);
+  });
+  // los que ya no están hechos sueltan su hueco cuando se apagan (siguen pintados para fundirse)
+  const [on, setOn] = useState(reduce);
+  useEffect(() => { if (reduce) return; const id = requestAnimationFrame(() => setOn(true)); return () => cancelAnimationFrame(id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const single = colors.length === 1;
+  const strength = 0.24 + 0.2 * progress; // más luz cuanto más hecho
+  type Spot = { key: string; a: string; b: string; x: number; y: number; size: number; o: number; lit: boolean };
+  const spots: Spot[] = [...all, ...colors.filter((c) => !all.includes(c))].map((c) => {
+    const lit = on && colors.includes(c);
+    const i = slot.current.get(c) ?? 0;
+    const p = single && lit ? { x: 0, y: 0 } : SLOTS[i % SLOTS.length];
+    return { key: c, a: PALETTE[c].a, b: PALETTE[c].b, x: p.x, y: p.y, size: 330, o: strength, lit };
+  });
+  spots.push({ key: 'oro', a: '#f6d065', b: '#e9b53f', x: 0, y: -40, size: 260, o: 0.32, lit: on && gold });
+  const trans = reduce ? null : ({ transitionProperty: 'opacity, transform', transitionDuration: '1400ms, 1400ms', transitionTimingFunction: 'cubic-bezier(.2,.8,.2,1)', transitionDelay: '250ms' } as any);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 0, alignItems: 'center' }}>
       {spots.map((g) => (
-        <Enter key={g.key} dy={0} scale={0.7} duration={900}
-          style={{ position: 'absolute', top: -g.size / 2 + 80 + g.y, width: g.size, height: g.size, marginLeft: g.x * 2 }}>
+        <View key={g.key}
+          style={[{ position: 'absolute', top: -g.size / 2 + 80, width: g.size, height: g.size,
+            opacity: g.lit ? 1 : 0, transform: [{ translateX: g.x }, { translateY: g.y }, { scale: g.lit ? 1 : 0.6 }] }, trans]}>
           <Svg width={g.size} height={g.size}>
             <Defs>
               <RadialGradient id={`luz-${g.key}`} cx="50%" cy="50%" r="50%">
@@ -384,7 +407,7 @@ function Glows({ colors, gold }: { colors: ColorKey[]; gold: boolean }) {
             </Defs>
             <Rect x="0" y="0" width={g.size} height={g.size} fill={`url(#luz-${g.key})`} />
           </Svg>
-        </Enter>
+        </View>
       ))}
     </View>
   );
