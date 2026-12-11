@@ -57,7 +57,6 @@ ${splash}
       #boot .msg{position:absolute;left:30px;right:30px;top:50%;transform:translateY(-50%);text-align:center;font-family:Haskoy,system-ui,sans-serif;opacity:0;pointer-events:none}
       #boot .msg b{display:block;font-weight:800;font-size:31px;line-height:1.1;letter-spacing:-.03em;color:#f4f2ec;text-wrap:balance}
       #boot .msg span{display:block;margin-top:12px;font-size:16px;font-weight:500;line-height:1.35;color:#8f8f8f}
-      #boot .msg.gold span{color:#f6d065}
       #boot .msg.in{animation:msgin .45s cubic-bezier(.2,.8,.2,1) forwards}
       #boot .msg.out{animation:msgout .4s ease-in forwards}
       @keyframes msgin{from{opacity:0;transform:translateY(calc(-50% + 14px));filter:blur(6px)}to{opacity:1;transform:translateY(-50%);filter:blur(0)}}
