@@ -92,7 +92,7 @@ export default function PriorityCard() {
   return (
     <>
       <Animated.View ref={ref} collapsable={false} onLayout={(e) => setCardW(e.nativeEvent.layout.width)}
-        style={{ marginBottom: 18, transform: [{ scale: pop }] }}>
+        style={[{ marginBottom: 18, borderRadius: 18, transform: [{ scale: pop }] }, Platform.OS === 'web' && ({ boxShadow: '0 12px 40px rgba(246,208,101,0.22)' } as any)]}>
         <Press onPress={open} accessibilityRole="button" accessibilityLabel={prio ? 'Editar prioridad' : 'Escribir la prioridad de hoy'} scaleTo={0.98}
           style={st.card}>
           <GoldBg />

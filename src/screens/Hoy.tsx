@@ -1,12 +1,13 @@
 import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Circle as SvgCircle, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Circle as SvgCircle, Stop } from 'react-native-svg';
 import { useStore } from '../store';
 import { useNav } from '../nav';
 import { Avatars, Bar, Card, CheckCircle, Dot, Segments, T } from '../ui';
 import { C, F } from '../theme';
 import { daysBetween, shortDate, today } from '../dates';
 import { daysLeft, freqLabel, goalProgress, markOn, timeElapsedPct, totalMarks, weekCount, weeklyTarget } from '../stats';
+import { ColorKey } from '../theme';
 import { Habit } from '../types';
 import MarkSheet from './MarkSheet';
 import { EASE, Enter, ND, Press, anim, tick, useMotion } from '../motion';
@@ -50,6 +51,8 @@ export default function Hoy() {
   const fill = doneMarks
     .sort((a, b) => (a.m!.at ?? '').localeCompare(b.m!.at ?? ''))
     .map(({ h }) => ({ habit: h, share: 1 / Math.max(1, due.length) }));
+  // Brillos: los colores de lo último que has hecho hoy, como mucho dos, detrás del bonsái.
+  const glowColors = [...new Set(fill.map((f) => f.habit.color))].slice(-2);
 
   // Días seguidos sin ninguna marca justo antes de hoy (0 si ayer hubo algo o si nunca ha marcado nada).
   const pauseBefore = () => {
@@ -124,12 +127,18 @@ export default function Hoy() {
         {empty ? <EmptyHero name={s.name} onCreate={(k) => nav.openCreate(k)} /> : null}
 
         {empty ? null : (
-          <View style={{ alignItems: 'center', marginTop: -4, marginBottom: 16 }}>
-            <Bonsai fill={fill} width={height < 620 ? 92 : height < 720 ? 120 : 148} reduce={reduce} gold={prio?.done ? 1 : 0} />
-            <Enter key={`${dueDone}/${due.length}`} dy={6} duration={260} scale={0.96} style={{ marginTop: 10 }}>
-            <T v="sec">
-              {due.length === 0 ? 'Nada pendiente hoy.' : dueDone === due.length ? 'Todo lo de hoy, hecho.' : <><T v="name">{dueDone} de {due.length}</T> hechos hoy</>}
-            </T>
+          <View style={{ alignItems: 'center', marginTop: -4, marginBottom: 18 }}>
+            <Glows colors={glowColors} gold={!!prio?.done} />
+            <Bonsai fill={fill} width={height < 620 ? 92 : height < 720 ? 124 : 156} reduce={reduce} gold={prio?.done ? 1 : 0} />
+            <Enter key={`${dueDone}/${due.length}`} dy={6} duration={260} scale={0.96} style={{ marginTop: 8 }}>
+            {due.length === 0 || dueDone === due.length ? (
+              <T v="sec" style={{ marginTop: 6 }}>{due.length === 0 ? 'Nada pendiente hoy.' : 'Todo lo de hoy, hecho.'}</T>
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 40, letterSpacing: -1.5, color: C.hueso, lineHeight: 44 }}>{dueDone}</T>
+                <T v="sec" style={{ color: '#b5b3ad' }}>de {due.length} hechos hoy</T>
+              </View>
+            )}
             </Enter>
           </View>
         )}
@@ -320,15 +329,63 @@ const HabitRow = memo(function HabitRow({ h, i, done, weekDone, sub, onToggle, o
 }) {
   return (
     <Enter delay={40 + i * 45}>
-      <View style={[{ backgroundColor: C.tarjeta, borderWidth: 1, borderColor: C.borde, borderRadius: 16, paddingVertical: 8, paddingLeft: 16, paddingRight: 6, flexDirection: 'row', alignItems: 'center', gap: 12 }, weekDone && { opacity: 0.6 }]}>
+      <View style={[{ backgroundColor: done ? 'transparent' : 'rgba(20,20,20,0.88)', borderWidth: 1, borderColor: done ? PALETTE[h.color].a + '61' : C.borde, borderRadius: 16, paddingVertical: 8, paddingLeft: 16, paddingRight: 6, flexDirection: 'row', alignItems: 'center', gap: 12, overflow: 'hidden' }, weekDone && { opacity: 0.6 }]}>
+        {done ? <Tint color={h.color} /> : null}
         <Dot color={h.color} />
         <Pressable style={{ flex: 1, minWidth: 0, paddingVertical: 2 }} onPress={() => onOpen(h.id)} accessibilityRole="button" accessibilityLabel={`Ver ${h.name}`}>
           <T v="name">{h.name}</T>
           <T v="small" numberOfLines={1}>{sub}</T>
         </Pressable>
         {h.shared ? <Avatars names={h.shared.members.map((m) => m.name)} /> : null}
-        <CheckCircle color={h.color} done={done} label={done ? `Desmarcar ${h.name}` : `Marcar ${h.name}`} onPress={() => onToggle(h)} />
+        <CheckCircle color={h.color} glow done={done} label={done ? `Desmarcar ${h.name}` : `Marcar ${h.name}`} onPress={() => onToggle(h)} />
       </View>
     </Enter>
   );
 });
+
+// Fila hecha: se tiñe de su color, de más a menos.
+let tid = 0;
+function Tint({ color }: { color: ColorKey }) {
+  const id = React.useMemo(() => `tint${++tid}`, []);
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+      <Svg width="100%" height="100%" preserveAspectRatio="none">
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor={PALETTE[color].a} stopOpacity={0.22} />
+            <Stop offset="0.75" stopColor={PALETTE[color].b} stopOpacity={0.05} />
+            <Stop offset="1" stopColor={PALETTE[color].b} stopOpacity={0.03} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
+      </Svg>
+    </View>
+  );
+}
+
+// Luz de lo hecho hoy detrás del bonsái: una mancha por color (y dorada si la prioridad está cumplida).
+function Glows({ colors, gold }: { colors: ColorKey[]; gold: boolean }) {
+  const spots: { key: string; a: string; b: string; x: number; y: number; size: number; o: number }[] = colors.map((c, i) => ({
+    key: c, a: PALETTE[c].a, b: PALETTE[c].b, x: colors.length === 1 ? 0 : i === 0 ? -80 : 85, y: i === 0 ? -10 : 30, size: 330, o: 0.42,
+  }));
+  if (gold) spots.push({ key: 'oro', a: '#f6d065', b: '#e9b53f', x: 0, y: -40, size: 260, o: 0.3 });
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 0, alignItems: 'center' }}>
+      {spots.map((g) => (
+        <Enter key={g.key} dy={0} scale={0.7} duration={900}
+          style={{ position: 'absolute', top: -g.size / 2 + 80 + g.y, width: g.size, height: g.size, marginLeft: g.x * 2 }}>
+          <Svg width={g.size} height={g.size}>
+            <Defs>
+              <RadialGradient id={`luz-${g.key}`} cx="50%" cy="50%" r="50%">
+                <Stop offset="0" stopColor={g.a} stopOpacity={g.o} />
+                <Stop offset="0.6" stopColor={g.b} stopOpacity={g.o * 0.28} />
+                <Stop offset="1" stopColor={g.b} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <Rect x="0" y="0" width={g.size} height={g.size} fill={`url(#luz-${g.key})`} />
+          </Svg>
+        </Enter>
+      ))}
+    </View>
+  );
+}

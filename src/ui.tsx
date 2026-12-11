@@ -73,7 +73,7 @@ export const CheckIcon = ({ size = 14, color = C.negro }: { size?: number; color
   </Svg>
 );
 
-export function CheckCircle({ color, done, onPress, label, dark }: { color: ColorKey | 'negro'; done: boolean; onPress: () => void; label: string; dark?: boolean }) {
+export function CheckCircle({ color, done, onPress, label, dark, glow }: { color: ColorKey | 'negro'; done: boolean; onPress: () => void; label: string; dark?: boolean; glow?: boolean }) {
   const ring = color === 'negro' ? C.negro : PALETTE[color].a;
   const { reduce, nd } = useMotion();
   const pop = useRef(new Animated.Value(1)).current;
@@ -117,7 +117,7 @@ export function CheckCircle({ color, done, onPress, label, dark }: { color: Colo
             transform: [{ scale: burst.interpolate({ inputRange: [0, 1], outputRange: [1, 2.1] }) }] }]} />}
       {done ? (
         WEB_ANIM
-          ? <View ref={popRef} style={s.circle}>{fill}</View>
+          ? <View ref={popRef} style={[s.circle, glow && color !== 'negro' && ({ boxShadow: `0 0 16px ${PALETTE[color].a}8c` } as any)]}>{fill}</View>
           : <Animated.View style={[s.circle, { transform: [{ scale: pop }] }]}>{fill}</Animated.View>
       ) : (
         <View ref={emptyRef} style={[s.circle, { borderWidth: 2, borderColor: dark ? C.negro : ring }]} />

@@ -20,7 +20,7 @@ goals = [
 entries = [{"id": "e1", "goalId": "g1", "date": d(3), "amount": 1}, {"id": "e2", "goalId": "g3", "date": d(2), "amount": 12.5}]
 st = {"v": 1, "name": "Ronny", "habits": habits, "marks": marks, "goals": goals, "entries": entries,
       "priorities": [{"date": t.isoformat(), "text": "Enviar el portfolio a tres estudios", "done": False}],
-      "demo": False, "settings": {"weekStart": "lun", "reduceMotion": True}, "onboarded": True, "seenVersion": "beta 0.8"}
+      "demo": False, "settings": {"weekStart": "lun", "reduceMotion": True}, "onboarded": True, "seenVersion": "beta 0.9"}
 SIZES = [("320", 320, 568, True), ("375", 375, 667, True), ("430", 430, 932, True), ("768", 768, 1024, False), ("1280", 1280, 800, False)]
 errs = []
 with sync_playwright() as p:

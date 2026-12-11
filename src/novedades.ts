@@ -2,6 +2,15 @@
 // Al publicar una versión: sube VERSION en web.ts y añade su entrada arriba del todo.
 export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
   {
+    v: 'beta 0.9',
+    fecha: '11 dic 2026',
+    items: [
+      'Nuevo aspecto: lo que haces hoy brilla con su color detrás de tu bonsái.',
+      'Los hábitos hechos se tiñen de su color y su check brilla.',
+      'Una textura fina en toda la app y el número de lo hecho hoy, en grande.',
+    ],
+  },
+  {
     v: 'beta 0.8',
     fecha: '11 dic 2026',
     items: [
