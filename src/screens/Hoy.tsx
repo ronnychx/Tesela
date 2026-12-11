@@ -197,7 +197,8 @@ export default function Hoy() {
 // ——— Primera vez: «Qué tal, nombre. ¿Empezamos?» con un + que respira ———
 function EmptyHero({ name, onCreate }: { name: string; onCreate: (k: 'habit' | 'goal') => void }) {
   const { height, width } = useWindowDimensions();
-  const big = width < 370 ? 36 : 44; // móviles pequeños
+  const short = height < 760; // Safari en iPhone deja poca altura: la prioridad tiene que verse sin bajar
+  const big = width < 370 || short ? 34 : 44; // móviles pequeños
   const { reduce } = useMotion();
   const pulse = useRef(new Animated.Value(0)).current;
   const spin = useRef(new Animated.Value(0)).current;
@@ -213,16 +214,16 @@ function EmptyHero({ name, onCreate }: { name: string; onCreate: (k: 'habit' | '
     transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1 + delay, 1.9 + delay] }) }],
   });
   return (
-    <View style={{ minHeight: Math.max(380, height * 0.56), justifyContent: 'center', paddingVertical: 24 }}>
+    <View style={{ minHeight: short ? 0 : Math.max(380, height * 0.5), justifyContent: 'center', paddingTop: short ? 6 : 24, paddingBottom: short ? 18 : 24 }}>
       <Enter delay={60}>
         <T v="h1" style={{ fontSize: big, lineHeight: big + 2 }}>Qué tal{name ? ',' : ''}</T>
         {name ? <T v="accent" style={{ fontSize: big, lineHeight: big + 6 }}>{name}.</T> : null}
         <T v="h1" style={{ fontSize: big, lineHeight: big + 4, marginTop: 2 }}>¿Empezamos?</T>
-        <T v="sec" style={{ marginTop: 12, fontSize: 16, lineHeight: 23, maxWidth: 340 }}>
+        <T v="sec" style={{ marginTop: short ? 8 : 12, fontSize: short ? 15 : 16, lineHeight: short ? 21 : 23, maxWidth: 340 }}>
           Un hábito que quieras construir o un objetivo con número. Con uno basta para empezar.
         </T>
       </Enter>
-      <Enter delay={220} dy={16} style={{ alignItems: 'center', marginTop: 36 }}>
+      <Enter delay={220} dy={16} style={{ alignItems: 'center', marginTop: short ? 16 : 36, transform: short ? [{ scale: 0.86 }] : undefined }}>
         <View style={{ width: 128, height: 128, alignItems: 'center', justifyContent: 'center' }}>
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: 96, height: 96, borderRadius: 96, borderWidth: 2, borderColor: PALETTE.ambar.a }, ring(0)]} />
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: 96, height: 96, borderRadius: 96, borderWidth: 2, borderColor: PALETTE.fucsia.a }, ring(0.25)]} />
@@ -244,7 +245,7 @@ function EmptyHero({ name, onCreate }: { name: string; onCreate: (k: 'habit' | '
             <Svg width={34} height={34} viewBox="0 0 24 24"><Path d="M12 5v14M5 12h14" stroke="#0a0a0a" strokeWidth={2.4} strokeLinecap="round" /></Svg>
           </Press>
         </View>
-        <View style={{ flexDirection: 'row', gap: 18, marginTop: 14 }}>
+        <View style={{ flexDirection: 'row', gap: 18, marginTop: short ? 8 : 14 }}>
           <Pressable onPress={() => onCreate('habit')} accessibilityRole="button" accessibilityLabel="Crear hábito"><T v="name" style={{ color: '#8f8f8f' }}>Un hábito</T></Pressable>
           <T v="name" style={{ color: '#3a3a3a' }}>·</T>
           <Pressable onPress={() => onCreate('goal')} accessibilityRole="button" accessibilityLabel="Crear objetivo"><T v="name" style={{ color: '#8f8f8f' }}>Un objetivo</T></Pressable>
