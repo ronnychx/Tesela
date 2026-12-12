@@ -5,11 +5,12 @@ import { useStore } from '../store';
 import { useNav } from '../nav';
 import { Avatars, Card, CheckCircle, Dot, T } from '../ui';
 import { C, F } from '../theme';
-import { daysBetween, today } from '../dates';
+import { daysBetween, today, weekDays } from '../dates';
 import { freqLabel, markOn, totalMarks, weekCount, weeklyTarget } from '../stats';
 import { ColorKey } from '../theme';
 import { Habit } from '../types';
 import MarkSheet from './MarkSheet';
+import QueHiciste from './QueHiciste';
 import { Enter, ND, Press, anim, tick, useMotion } from '../motion';
 import PriorityCard from './Prioridad';
 import { PALETTE } from '../theme';
@@ -17,12 +18,15 @@ import Bonsai from '../Bonsai';
 import { useSync } from '../cloud';
 import { metaOf, openMetas } from '../metas';
 import { browserKind } from '../web';
+import { recapIntent } from '../recap';
 
 export default function Hoy() {
   const { s, set, toggleMark } = useStore();
   const nav = useNav();
   const t = today();
   const [sheet, setSheet] = useState<Habit | null>(null);
+  const [ask, setAsk] = useState<string | null>(null);
+  const closeAsk = useCallback(() => setAsk(null), []);
 
   const prio = s.priorities.find((p) => p.date === t);
   const habits = s.habits.filter((h) => !h.archived);
@@ -57,9 +61,10 @@ export default function Hoy() {
     const nowDone = toggleMark(h.id);
     if (!nowDone) return;
     tick();
-    if (h.unit) setSheet(h);
+    if (metaOf(s, h)) setAsk(h.id); // va hacia una meta: «¿Qué hiciste?» en la propia fila
+    else if (h.unit) setSheet(h);
     if (pause >= 2) nav.toast(`Volviste tras ${pause} días sin marcar. ${h.name}, hecho.`);
-    else if (!h.unit) {
+    else if (!h.unit || metaOf(s, h)) {
       const wk = weekCount(s.marks, h, t) + 1;
       nav.toast(h.freq.kind === 'weekly' ? `${h.name}: ${Math.min(wk, h.freq.times)} de ${h.freq.times} esta semana. Hecho.` : `${h.name}. Hecho.`);
     }
@@ -97,6 +102,17 @@ export default function Hoy() {
       ? { kind: 'instalar', title: 'Tesela, a un toque.', text: kind.startsWith('inapp') ? 'Ábrela en tu navegador para añadirla.' : 'Añádela a tu pantalla de inicio.', action: 'Añadir',
           onAction: () => nav.openInstall(), onClose: () => set((p) => ({ ...p, installNudge: { closed: (p.installNudge?.closed ?? 0) + 1, at: t } })) }
       : null;
+
+  // Primera semana: una tarjeta lleva a su bonsái de la semana
+  const sinceStart = s.onboardedAt ? daysBetween(s.onboardedAt, t) : 0;
+  // Sale al final de su primera semana entera (los tres últimos días), si esa semana marcó algo al menos dos días
+  const wk = weekDays(t);
+  const weekDaysDone = new Set(s.marks.filter((m) => wk.includes(m.date)).map((m) => m.date)).size;
+  const firstWeek = !s.firstWeekSeen && sinceStart >= 4 && sinceStart <= 13 && wk.indexOf(t) >= 4 && weekDaysDone >= 2;
+  const seeFirstWeek = (open: boolean) => {
+    set((p) => ({ ...p, firstWeekSeen: true }));
+    if (open) { recapIntent.mode = 'week'; nav.setTab('recaps'); }
+  };
 
   // Callbacks estables: así cada fila solo se redibuja cuando cambia algo suyo.
   const toggleRef = useRef(onToggle); toggleRef.current = onToggle;
@@ -136,6 +152,19 @@ export default function Hoy() {
         )}
 
         <PriorityCard />
+        {firstWeek && !empty ? (
+          <Enter dy={8} style={{ marginBottom: 14 }}>
+            <Press onPress={() => seeFirstWeek(true)} accessibilityRole="button" accessibilityLabel="Ver tu primera semana" scaleTo={0.98}
+              style={{ borderRadius: 18, padding: 16, paddingRight: 44, backgroundColor: C.tarjeta, borderWidth: 1, borderColor: 'rgba(241,236,196,0.25)', overflow: 'hidden' }}>
+              <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 19, letterSpacing: -0.5, color: C.hueso }}>Tu primera semana.</T>
+              <T v="sec" style={{ marginTop: 3 }}>{weekDaysDone} días con algo hecho. Mira el bonsái de tu semana.</T>
+              <Pressable onPress={() => seeFirstWeek(false)} accessibilityRole="button" accessibilityLabel="Cerrar" hitSlop={10}
+                style={{ position: 'absolute', top: 8, right: 8, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+                <T v="small" style={{ fontSize: 18 }}>×</T>
+              </Pressable>
+            </Press>
+          </Enter>
+        ) : null}
 
         {empty ? null : (<>
         {firstDay ? (
@@ -156,7 +185,12 @@ export default function Hoy() {
               const m = metaOf(s, h);
               // con meta, el texto se acorta para que quepa «hacia …»
               const sub = weekDone ? (m ? 'Semana cumplida' : 'Cumplido esta semana') : m && !h.shared ? (h.freq.kind === 'weekly' ? `${weekCount(s.marks, h, t)} de ${h.freq.times} esta semana` : 'Cada día') : meta(h);
-              return <HabitRow key={h.id} h={h} i={i} done={done} weekDone={weekDone} sub={sub} metaId={m?.id} metaName={m?.name} onToggle={toggleStable} onOpen={openStable} onMeta={metaStable} />;
+              return (
+                <React.Fragment key={h.id}>
+                  <HabitRow h={h} i={i} done={done} weekDone={weekDone} sub={sub} metaId={m?.id} metaName={m?.name} onToggle={toggleStable} onOpen={openStable} onMeta={metaStable} />
+                  {ask === h.id && done ? <QueHiciste habit={h} onClose={closeAsk} /> : null}
+                </React.Fragment>
+              );
             })}
           </View>
         )}

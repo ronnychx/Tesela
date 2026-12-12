@@ -15,12 +15,13 @@ import Bonsai from '../Bonsai';
 import { fillOf } from './MetaSheets';
 
 export default function Metas() {
-  const { s } = useStore();
+  const { s, updateHabit } = useStore();
   const nav = useNav();
   const t = today();
   const metas = openMetas(s);
   const loose = s.habits.filter((h) => !h.archived && !metaOf(s, h));
   const closed = closedMetas(s);
+  const paused = s.habits.filter((h) => h.archived);
 
   const HabitRow = ({ h }: { h: Habit }) => {
     const done = !!markOn(s.marks, h.id, t);
@@ -102,6 +103,28 @@ export default function Metas() {
         ))}
         <Btn title="Nuevo hábito" kind="secondary" onPress={() => nav.openCreate('habit')} />
       </View>
+
+      {paused.length ? (
+        <View style={{ gap: 8, marginTop: 6 }}>
+          <T v="label">En pausa</T>
+          {paused.map((h) => (
+            <View key={h.id} style={{ borderRadius: 16, paddingLeft: 16, paddingRight: 8, paddingVertical: 6, backgroundColor: C.tarjeta, borderWidth: 1, borderColor: C.borde, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: 0.85 }}>
+              <Press onPress={() => nav.push({ name: 'habit', id: h.id })} accessibilityRole="button" accessibilityLabel={`Ver ${h.name}`} scaleTo={0.98}
+                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
+                <Dot color={h.color} />
+                <View style={{ flex: 1 }}>
+                  <T v="name">{h.name}</T>
+                  <T v="small">En pausa · sus marcas se quedan</T>
+                </View>
+              </Press>
+              <Press onPress={() => { updateHabit(h.id, { archived: false }); nav.toast(`${h.name}: seguimos.`); }} accessibilityRole="button" accessibilityLabel={`Retomar ${h.name}`} scaleTo={0.94}
+                style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: '#333', justifyContent: 'center' }}>
+                <T v="small" style={{ color: C.hueso, fontWeight: '500' }}>Retomar</T>
+              </Press>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       {closed.length ? (
         <View style={{ gap: 8, marginTop: 6 }}>

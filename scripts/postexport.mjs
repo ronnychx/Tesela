@@ -118,6 +118,19 @@ self.addEventListener('fetch', (e) => {
     return res;
   })));
 });
+// Recordatorios: «Hoy toca Correr.» Al tocar, abre Tesela.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Tesela', { body: d.body || '', icon: './icon-192.png', badge: './icon-192.png', tag: d.tag || 'tesela', data: { url: './' } }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ws) => {
+    for (const w of ws) if ('focus' in w) return w.focus();
+    return self.clients.openWindow('./');
+  }));
+});
 `);
 
 const left = html.match(/(?:src|href)="\/(?!\/)/g) || [];

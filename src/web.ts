@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 const w: any = typeof window !== 'undefined' ? window : null;
 const isWeb = Platform.OS === 'web' && !!w;
 
-export const VERSION = 'beta 0.10';
+export const VERSION = 'beta 0.11';
 
 // ¿Está abierta como app instalada (pantalla de inicio)?
 export const isStandalone = () =>

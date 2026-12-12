@@ -80,6 +80,7 @@ export const mergeStates = (a: State, b: State): State => {
     name: a.name || b.name,
     onboarded: a.onboarded || b.onboarded,
     gender: a.gender || b.gender,
+    firstWeekSeen: a.firstWeekSeen || b.firstWeekSeen,
     installedAt: a.installedAt || b.installedAt, // instalada en algún móvil: no se vuelve a pedir
     onboardedAt: [a.onboardedAt, b.onboardedAt].filter(Boolean).sort()[0],
     demo: false,

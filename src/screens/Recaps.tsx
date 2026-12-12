@@ -4,11 +4,11 @@ import { useStore } from '../store';
 import { Btn, Chip, Dot, Glow, T } from '../ui';
 import { C, F, PALETTE } from '../theme';
 import { monthKey, monthName, prevMonth, shortDate, today, weekDays } from '../dates';
-import { monthRecap, weekRecap } from '../recap';
+import { monthRecap, recapIntent, weekRecap } from '../recap';
 import { ColorKey } from '../theme';
 import { Enter, Press, useMotion } from '../motion';
 import Bonsai from '../Bonsai';
-import { closedMetas, fecha } from '../metas';
+import { closedMetas, fecha, metaDays } from '../metas';
 import { useNav } from '../nav';
 import { composeStory } from '../story';
 import { isIOS } from '../web';
@@ -22,7 +22,7 @@ export default function Recaps() {
   const nav = useNav();
   const { reduce } = useMotion();
   const t = today();
-  const [mode, setMode] = useState<'month' | 'week'>('month');
+  const [mode, setMode] = useState<'month' | 'week'>(() => { const m = recapIntent.mode ?? 'month'; recapIntent.mode = null; return m; });
   const [which, setWhich] = useState<'this' | 'prev'>('this');
   const [img, setImg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,15 +35,24 @@ export default function Recaps() {
   const key = which === 'this' ? monthKey(t) : prevMonth(monthKey(t));
   const days = weekDays(t);
   const hidden = new Set(s.settings.recapHidden ?? []);
-  const allHabits = s.habits.filter((h) => !h.archived);
+  // Los hábitos en pausa siguen contando en el periodo en que los hiciste
+  const inPeriod = (d: string) => (mode === 'month' ? monthKey(d) === key : days.includes(d));
+  const allHabits = s.habits.filter((h) => !h.archived || s.marks.some((m) => m.habitId === h.id && inPeriod(m.date)));
   const allGoals = s.goals.filter((g) => !g.archived && (mode === 'month' ? g.period !== 'week' : g.period === 'week'));
   const habits = allHabits.filter((h) => !hidden.has(h.id));
   const goals = allGoals.filter((g) => !hidden.has(g.id));
   const rc = mode === 'month'
     ? monthRecap(habits, s.marks, goals, s.entries, s.priorities, key)
     : weekRecap(habits, s.marks, goals, s.entries, s.priorities);
+  // Las metas del periodo: cuántos días hiciste algo por cada una, o si llegaste
+  const metaLines = s.metas.filter((m) => !hidden.has(m.id)).map((m) => {
+    const n = [...metaDays(s, m)].filter(inPeriod).length;
+    const got = m.closed?.how === 'done' && inPeriod(m.closed.date);
+    const text = got ? `${m.name}: llegaste.` : `Hacia ${m.name}, ${n === 1 ? 'un día' : `${n} días`}.`;
+    return { m, n, got, text };
+  }).filter((x) => x.got || (x.n > 0 && !(x.m.closed && x.m.closed.date < (mode === 'month' ? key + '-01' : days[0])))).sort((a, b) => Number(b.got) - Number(a.got) || b.n - a.n).slice(0, 2);
   const extra = (rc.priorities > 0 ? 1 : 0) + (rc.returns > 0 ? 1 : 0);
-  const maxLines = (rc.goals.length ? 4 : 5) - (extra === 2 ? 1 : 0) - (rc.sub.length > 38 ? 1 : 0); // si la frase ocupa dos líneas, un hábito menos
+  const maxLines = (rc.goals.length || metaLines.length ? 4 : 5) - (metaLines.length > 1 ? 1 : 0) - (extra === 2 ? 1 : 0) - (rc.sub.length > 38 ? 1 : 0); // si la frase ocupa dos líneas, un hábito menos
   // Brillo del borde dorado: parte de los días del periodo con la prioridad cumplida.
   const goldK = rc.priorities ? Math.min(1, rc.priorities / Math.max(1, rc.daysSoFar)) : 0;
   const top = rc.lines[0]?.habit;
@@ -53,7 +62,7 @@ export default function Recaps() {
     if (next.has(id)) next.delete(id); else next.add(id);
     setSettings({ recapHidden: [...next] });
   };
-  const pickable: { id: string; name: string; color: ColorKey }[] = [...allHabits, ...allGoals];
+  const pickable: { id: string; name: string; color: ColorKey }[] = [...allHabits, ...allGoals, ...s.metas.filter((m) => [...metaDays(s, m)].some(inPeriod))];
 
   const exportImg = async () => {
     if (Platform.OS !== 'web' || !ref.current) return;
@@ -91,7 +100,8 @@ export default function Recaps() {
   };
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, overflow: 'hidden' }}>
+      {top && <Glow color={PALETTE[top.color].a} size={460} style={{ top: -200, right: -160 }} />}
       <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 52, paddingBottom: 130, gap: 14, alignItems: 'stretch' }}>
         <T v="h1">Recaps</T>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
@@ -153,7 +163,17 @@ export default function Recaps() {
                     </View>
                   ))}
                 </View>
-                {rc.goals.length > 0 && (
+                {metaLines.length > 0 && (
+                  <View style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.borde, gap: 5 }}>
+                    {metaLines.map(({ m, text, got }) => (
+                      <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Dot color={m.color} size={6} />
+                        <T v="small" numberOfLines={1} style={{ flex: 1, fontSize: 12.5, color: got ? C.crema : C.hueso }}>{text}</T>
+                      </View>
+                    ))}
+                  </View>
+                )}
+                {rc.goals.length > 0 && !metaLines.length && (
                   <View style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.borde, gap: 5 }}>
                     {rc.goals.slice(0, 2).map(({ goal, text, ok }) => (
                       <View key={goal.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

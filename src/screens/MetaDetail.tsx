@@ -6,7 +6,8 @@ import { useStore } from '../store';
 import { useNav } from '../nav';
 import { BackIcon, Btn, Chevron, Glow, T } from '../ui';
 import { C, F, PALETTE } from '../theme';
-import { caminoMonths, fecha, habitsOf } from '../metas';
+import { caminoMonths, fecha, habitsOf, metaEvolution } from '../metas';
+import { entryText } from '../hice';
 import { freqLabel, markOn } from '../stats';
 import { shortDate, today } from '../dates';
 
@@ -19,7 +20,11 @@ export default function MetaDetail({ id }: { id: string }) {
   const habits = habitsOf(s, m);
   const months = caminoMonths(s, m);
   const ids = new Set(habits.map((h) => h.id));
-  const notes = s.marks.filter((k) => ids.has(k.habitId) && k.note && k.date >= m.createdAt).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 3);
+  // El diario de la meta: lo que apuntaste en «¿Qué hiciste?» (o el dato, si no hubo frase)
+  const diary = s.marks.filter((k) => ids.has(k.habitId) && (k.note || k.value != null) && k.date >= m.createdAt).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const [all, setAll] = React.useState(false);
+  const notes = all ? diary : diary.slice(0, 5);
+  const evo = metaEvolution(s, m);
   const t = today();
 
   return (
@@ -76,12 +81,21 @@ export default function MetaDetail({ id }: { id: string }) {
           {notes.length ? (
             <View style={{ gap: 10 }}>
               <T v="label">Por el camino</T>
-              {notes.map((k) => (
-                <View key={`${k.habitId}${k.date}`}>
-                  <T v="small">{shortDate(k.date)} · {habits.find((h) => h.id === k.habitId)?.name}</T>
-                  <T v="body" style={{ marginTop: 2 }}>«{k.note}»</T>
-                </View>
-              ))}
+              {evo ? <T v="body" style={{ color: C.crema }}>{evo}</T> : null}
+              {notes.map((k) => {
+                const h = habits.find((x) => x.id === k.habitId);
+                return (
+                  <Pressable key={`${k.habitId}${k.date}`} onPress={() => h && nav.push({ name: 'habit', id: h.id })} accessibilityRole="button" accessibilityLabel={`${shortDate(k.date)}, ${h?.name}`}>
+                    <T v="small">{shortDate(k.date)} · {h?.name}</T>
+                    <T v="body" style={{ marginTop: 2 }}>{k.note ? `«${k.note}»` : entryText(k, h)}</T>
+                  </Pressable>
+                );
+              })}
+              {diary.length > 5 ? (
+                <Pressable onPress={() => setAll(!all)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <T v="small" style={{ color: C.hueso }}>{all ? 'Ver menos' : `Ver todo (${diary.length})`}</T>
+                </Pressable>
+              ) : null}
             </View>
           ) : null}
 

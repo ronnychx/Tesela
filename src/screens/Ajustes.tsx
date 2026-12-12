@@ -12,6 +12,7 @@ import { isStandalone } from '../web';
 import NovedadesSheet from './Novedades';
 import { useSync } from '../cloud';
 import { syncText } from './Cuenta';
+import { notifyState } from '../remind';
 
 export default function Ajustes() {
   const { s, set, setSettings, reset, replaceAll } = useStore();
@@ -43,7 +44,7 @@ export default function Ajustes() {
     setConfirm(null); setPending(null);
   };
   const confirmText = confirm === 'empty'
-    ? { t: '¿Borrar todo?', d: 'Hábitos, objetivos y marcas desaparecen de este móvil. No se puede deshacer.', ok: 'Borrar todo' }
+    ? { t: '¿Borrar todo?', d: 'Hábitos, metas y marcas desaparecen de este móvil. No se puede deshacer.', ok: 'Borrar todo' }
     : confirm === 'demo'
       ? { t: '¿Cargar datos de ejemplo?', d: 'Sustituyen lo que tienes ahora. Haz antes una copia si quieres conservarlo.', ok: 'Cargar ejemplo' }
       : { t: '¿Restaurar esta copia?', d: `Trae ${pending?.habits.length ?? 0} hábitos, ${(pending?.metas.length ?? 0) + (pending?.goals.length ?? 0)} metas y ${pending?.marks.length ?? 0} marcas, y sustituye lo que hay ahora.`, ok: 'Restaurar' };
@@ -113,7 +114,9 @@ export default function Ajustes() {
 
         <Enter delay={200}>
           <Group title="Próximamente">
-            <Row label="Recordatorios" hint="Avisos con el tono de la casa." value="Pronto" disabled />
+            <Row label="Recordatorios" hint={s.habits.some((h) => h.remind && !h.archived) ? 'La hora se pone en cada hábito, al editarlo.' : 'Ponle hora a un hábito al crearlo o editarlo.'}
+              value={({ granted: 'Activados', denied: 'Bloqueados', install: 'Añade Tesela al inicio', unsupported: 'No disponible', default: 'Activar' } as const)[notifyState()]}
+              onPress={() => nav.askNotify()} />
             <Row label="Idioma" value="Español" disabled last />
           </Group>
         </Enter>

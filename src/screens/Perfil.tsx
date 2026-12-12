@@ -3,8 +3,8 @@ import { Image, Platform, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useStore } from '../store';
 import { useNav } from '../nav';
-import { Btn, Card, Grad, Group, Row, Sheet, T } from '../ui';
-import { C, F } from '../theme';
+import { Btn, Card, Glow, Grad, Group, Row, Sheet, T } from '../ui';
+import { C, F, PALETTE } from '../theme';
 import { Enter, Press, CountUp } from '../motion';
 import { monthKey, shortDate, today } from '../dates';
 import { isStandalone, pickAvatar, VERSION } from '../web';
@@ -42,7 +42,11 @@ export default function Perfil() {
   const initial = (s.name.trim()[0] ?? 'T').toUpperCase();
   const firstColor = s.habits[0]?.color ?? 'arena';
 
+  // Luz: el color del hábito que más has hecho
+  const fav = [...s.habits].sort((a, b) => s.marks.filter((m) => m.habitId === b.id).length - s.marks.filter((m) => m.habitId === a.id).length)[0];
   return (
+    <View style={{ flex: 1, overflow: 'hidden' }}>
+    <Glow color={fav ? PALETTE[fav.color].a : C.crema} size={440} style={{ top: -170, left: -120 }} />
     <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 52, paddingBottom: 130, gap: 16 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <T v="h1">Perfil</T>
@@ -113,6 +117,7 @@ export default function Perfil() {
         {s.avatar ? <Btn title="Quitar foto" kind="ghost" onPress={() => { setPhotoSheet(false); set((p) => ({ ...p, avatar: undefined })); }} /> : null}
       </Sheet>
     </ScrollView>
+    </View>
   );
 }
 

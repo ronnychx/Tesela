@@ -3,38 +3,41 @@ import { View } from 'react-native';
 import { Btn, Field, Sheet, T } from '../ui';
 import { useStore } from '../store';
 import { Habit } from '../types';
-import { today } from '../dates';
+import { shortDate, today } from '../dates';
+import { parseHice } from '../hice';
 import { markOn, totalMarks } from '../stats';
 
 // Hoja que aparece al marcar un hábito que tiene dato (km, páginas…).
-export default function MarkSheet({ habit, onClose }: { habit: Habit | null; onClose: () => void }) {
+export default function MarkSheet({ habit, date: day, onClose }: { habit: Habit | null; date?: string; onClose: () => void }) {
+  const date = day ?? today();
   const { s, saveMark } = useStore();
   const [value, setValue] = useState('');
   const [note, setNote] = useState('');
 
   useEffect(() => {
     if (!habit) return;
-    const m = markOn(s.marks, habit.id, today());
+    const m = markOn(s.marks, habit.id, date);
     setValue(m?.value != null ? String(m.value).replace('.', ',') : '');
     setNote(m?.note ?? '');
-  }, [habit?.id]);
+  }, [habit?.id, date]);
 
   if (!habit) return null;
   const n = totalMarks(s.marks, habit);
   const last = s.marks
-    .filter((m) => m.habitId === habit.id && m.value != null && m.date < today())
+    .filter((m) => m.habitId === habit.id && m.value != null && m.date < date)
     .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
 
   const save = () => {
     const v = parseFloat(value.replace(',', '.'));
-    saveMark(habit.id, today(), Number.isFinite(v) ? v : undefined, note.trim() || undefined);
+    const p = parseHice(note, habit.unit);
+    saveMark(habit.id, date, Number.isFinite(v) ? v : p.value, note.trim() || undefined, Number.isFinite(v) ? undefined : p.unit);
     onClose();
   };
 
   return (
     <Sheet visible={!!habit} onClose={onClose}>
-      <T v="h2" style={{ fontSize: 24, textAlign: 'center' }}>{habit.name}. Hecho.</T>
-      <T v="sec" style={{ textAlign: 'center' }}>Ya van {n}. Los que fallaste no restan.</T>
+      <T v="h2" style={{ fontSize: 24, textAlign: 'center' }}>{date === today() ? `${habit.name}. Hecho.` : `${habit.name} · ${shortDate(date)}`}</T>
+      {date === today() ? <T v="sec" style={{ textAlign: 'center' }}>Ya van {n}. Los que fallaste no restan.</T> : null}
       {habit.unit ? (
         <View style={{ gap: 4 }}>
           <Field label={`Dato de hoy (${habit.unit}), opcional`} value={value} onChangeText={setValue}
@@ -42,9 +45,9 @@ export default function MarkSheet({ habit, onClose }: { habit: Habit | null; onC
           {last?.value != null && <T v="small">La última vez: {String(last.value).replace('.', ',')} {habit.unit}</T>}
         </View>
       ) : null}
-      <Field label="Nota, opcional" value={note} onChangeText={setNote} placeholder="Algo que quieras recordar" />
+      <Field label="¿Qué hiciste? (opcional)" value={note} onChangeText={setNote} placeholder={habit.unit ? 'Algo que quieras recordar' : '5 km intervalos, tema 12…'} autoFocus={!habit.unit} />
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
-        <Btn title="Solo hecho" kind="ghost" onPress={onClose} style={{ flex: 1 }} />
+        <Btn title={date === today() ? 'Solo hecho' : 'Cancelar'} kind="ghost" onPress={onClose} style={{ flex: 1 }} />
         <Btn title="Guardar" onPress={save} style={{ flex: 1 }} />
       </View>
     </Sheet>

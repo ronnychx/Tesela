@@ -184,11 +184,11 @@ export const Avatars = ({ names, size = 22 }: { names: string[]; size?: number }
   </View>
 );
 
-export function Btn({ title, onPress, kind = 'primary', style, disabled, small }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean; small?: boolean }) {
+export function Btn({ title, onPress, kind = 'primary', style, disabled, small, label }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'ghost' | 'danger'; style?: StyleProp<ViewStyle>; disabled?: boolean; small?: boolean; label?: string }) {
   const bg = kind === 'primary' ? C.hueso : 'transparent';
   const fg = kind === 'primary' ? C.negro : kind === 'ghost' ? C.texto2 : kind === 'danger' ? C.error : C.hueso;
   return (
-    <Press onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} wrapStyle={style}
+    <Press onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label ?? title} wrapStyle={style}
       style={[s.btn, small && { height: 38, paddingHorizontal: 16 }, { backgroundColor: bg, opacity: disabled ? 0.4 : 1 }, kind === 'secondary' && { borderWidth: 1, borderColor: '#3a3a3a' }]}>
       <Text style={{ color: fg, fontFamily: F.texto, fontWeight: '500', fontSize: small ? 14 : 16 }}>{title}</Text>
     </Press>

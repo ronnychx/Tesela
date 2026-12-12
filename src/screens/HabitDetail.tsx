@@ -4,8 +4,9 @@ import Svg, { Circle, Polyline } from 'react-native-svg';
 import { useStore } from '../store';
 import { Stagger } from '../motion';
 import { useNav } from '../nav';
-import { Avatars, BackIcon, Btn, Card, Chevron, Dot, Grad, Sheet, T } from '../ui';
+import { Avatars, BackIcon, Btn, Card, Chevron, Dot, Glow, Grad, Sheet, T } from '../ui';
 import { metaOf } from '../metas';
+import { markUnit } from '../hice';
 import { C, F, PALETTE } from '../theme';
 import { addDays, weekLabels, longDate, monthKey, monthName, shortDate, today, weekDays, weekStart } from '../dates';
 import { freqLabel, habitMonth, markOn, marksOf, totalMarks, weekCount } from '../stats';
@@ -13,11 +14,12 @@ import MarkSheet from './MarkSheet';
 import { Habit } from '../types';
 
 export default function HabitDetail({ id }: { id: string }) {
-  const { s, toggleMark, remove } = useStore();
+  const { s, toggleMark, remove, updateHabit } = useStore();
   const nav = useNav();
   const [sheet, setSheet] = useState<Habit | null>(null);
   const [invite, setInvite] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [editDate, setEditDate] = useState<string | null>(null);
   const h = s.habits.find((x) => x.id === id);
   if (!h) return null;
   const t = today();
@@ -41,7 +43,8 @@ export default function HabitDetail({ id }: { id: string }) {
   const fmt = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, overflow: 'hidden' }}>
+      <Glow color={color.a} size={420} style={{ top: -120, left: -60 }} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 44, paddingBottom: 130, gap: 12 }}>
         <Stagger>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -152,15 +155,17 @@ export default function HabitDetail({ id }: { id: string }) {
         )}
 
         <T v="h2" style={{ fontSize: 18, marginTop: 6 }}>Últimas veces</T>
-        {all.length === 0 ? <T v="sec">Todavía no hay marcas.</T> : all.slice(0, 6).map((m) => (
-          <View key={m.date} style={{ flexDirection: 'row', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.elevado }}>
+        {all.length === 0 ? <T v="sec">Todavía no hay marcas.</T> : all.slice(0, 8).map((m) => (
+          <Pressable key={m.date} onPress={() => setEditDate(m.date)} accessibilityRole="button" accessibilityLabel={`Apuntar qué hiciste el ${shortDate(m.date)}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, minHeight: 48, borderBottomWidth: 1, borderBottomColor: C.elevado }}>
             <T v="sec" style={{ width: 120 }}>{longDate(m.date).split(',')[0].slice(0, 3).toLowerCase()} {shortDate(m.date)}</T>
             <View style={{ flex: 1 }}>
-              <T v="body">{m.value != null ? `${fmt(m.value)} ${h.unit ?? ''}` : 'Hecho'}</T>
-              {m.note ? <T v="small">{m.note}</T> : null}
+              <T v="body">{m.note || (m.value != null ? `${fmt(m.value)} ${markUnit(m, h)}` : 'Hecho')}</T>
+              {m.note && m.value != null && !m.note.includes(fmt(m.value)) ? <T v="small">{fmt(m.value)} {markUnit(m, h)}</T> : !m.note && m.value == null ? <T v="small">Toca para apuntar qué hiciste</T> : null}
             </View>
-          </View>
+          </Pressable>
         ))}
+        <MarkSheet habit={editDate ? h : null} date={editDate ?? undefined} onClose={() => setEditDate(null)} />
 
         {confirmDel ? (
           <Card style={{ gap: 10, marginTop: 10 }}>
@@ -171,7 +176,11 @@ export default function HabitDetail({ id }: { id: string }) {
             </View>
           </Card>
         ) : (
-          <Btn title="Borrar hábito" kind="ghost" onPress={() => setConfirmDel(true)} style={{ marginTop: 10 }} />
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+            <Btn title={h.archived ? 'Retomar' : 'Poner en pausa'} kind="secondary" style={{ flex: 1 }}
+              onPress={() => { updateHabit(h.id, { archived: !h.archived }); nav.toast(h.archived ? `${h.name}: seguimos.` : `${h.name}, en pausa. Sus marcas se quedan.`); if (!h.archived) nav.back(); }} />
+            <Btn title="Borrar" label="Borrar hábito" kind="ghost" onPress={() => setConfirmDel(true)} style={{ flex: 1 }} />
+          </View>
         )}
               </Stagger>
       </ScrollView>

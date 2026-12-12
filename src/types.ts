@@ -14,6 +14,7 @@ export type Habit = {
   createdAt: string;
   archived?: boolean;
   metaId?: string; // meta hacia la que va (una sola). Su color es un tono del de la meta
+  remind?: string; // hora del recordatorio (hh:mm), solo los días que toca y si no está hecho
 };
 
 // Meta: algo que quieres conseguir. Sin números: se cierra una vez (conseguida o dejada).
@@ -28,7 +29,8 @@ export type Meta = {
   askedOn?: string; // último día en que se preguntó «¿la conseguiste?» al llegar la fecha
 };
 
-export type Mark = { habitId: string; date: string; value?: number; note?: string; at?: string }; // at: momento en que se marcó (ISO), solo si se marcó el mismo día
+// value/unit: el dato del día (unit solo si el hábito no tiene unidad propia: sale de «¿Qué hiciste?»)
+export type Mark = { habitId: string; date: string; value?: number; unit?: string; note?: string; at?: string }; // at: momento en que se marcó (ISO), solo si se marcó el mismo día
 
 export type Goal = {
   id: string;
@@ -73,5 +75,6 @@ export type State = {
   gender?: 'm' | 'f' | 'n'; // para el saludo: «Bienvenido», «Bienvenida» u «Hola de nuevo»
   onboardedAt?: string; // día en que terminó la bienvenida (AAAA-MM-DD)
   installedAt?: string; // día en que se abrió por primera vez como app instalada (en cualquier dispositivo)
+  firstWeekSeen?: boolean; // ya vio (o cerró) la tarjeta de su primera semana
   installNudge?: { closed: number; at?: string }; // veces que cerró el aviso de instalar, y cuándo
 };

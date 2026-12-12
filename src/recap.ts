@@ -106,6 +106,9 @@ function recap(habits: Habit[], marks: Mark[], goals: Goal[], entries: GoalEntry
   return { daysWithSomething, daysSoFar: days.length, sub, priorities, returns, lines, goals: goalLines, fill };
 }
 
+// Para abrir Recaps directamente en «Semana» (desde la tarjeta de la primera semana)
+export const recapIntent: { mode: 'week' | null } = { mode: null };
+
 export function monthRecap(habits: Habit[], marks: Mark[], goals: Goal[], entries: GoalEntry[], prios: Priority[], key: string): Recap {
   const t = today();
   const current = monthKey(t) === key;

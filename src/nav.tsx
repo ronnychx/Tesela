@@ -1,15 +1,15 @@
 import React, { createContext, useContext } from 'react';
 
 export type Tab = 'hoy' | 'habitos' | 'recaps' | 'perfil';
-export type Route = { name: 'tabs' } | { name: 'habit'; id: string } | { name: 'goal'; id: string } | { name: 'meta'; id: string } | { name: 'metaTesela'; id: string } | { name: 'ajustes' } | { name: 'cuenta' };
+export type Route = { name: 'tabs' } | { name: 'habit'; id: string } | { name: 'meta'; id: string } | { name: 'metaTesela'; id: string } | { name: 'ajustes' } | { name: 'cuenta' };
 
 type Nav = {
   tab: Tab;
   setTab: (t: Tab) => void;
   push: (r: Route) => void;
   back: () => void;
-  openCreate: (kind?: 'habit' | 'goal') => void;
-  openEdit: (kind: 'habit' | 'goal', id: string) => void;
+  openCreate: (kind?: 'habit') => void;
+  openEdit: (kind: 'habit', id: string) => void;
   toast: (msg: string) => void;
   openInstall: () => void; // guía para añadir Tesela a la pantalla de inicio
   openChooser: () => void; // el +: ¿hábito o meta?
@@ -17,6 +17,7 @@ type Nav = {
   openUnir: (habitId: string) => void; // ¿hacia qué meta va este hábito?
   openCerrar: (metaId: string, due?: boolean) => void; // ¿la conseguiste?
   celebrate: (metaId: string) => void; // meta conseguida
+  askNotify: () => void; // pedir permiso de notificaciones (tras poner un recordatorio)
 };
 
 export const NavCtx = createContext<Nav | null>(null);

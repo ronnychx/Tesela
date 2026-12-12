@@ -2,6 +2,19 @@
 // Al publicar una versión: sube VERSION en web.ts y añade su entrada arriba del todo.
 export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
   {
+    v: 'beta 0.11',
+    fecha: '12 dic 2026',
+    items: [
+      '«¿Qué hiciste?»: al marcar un hábito que va hacia una meta, apunta en una frase lo que hiciste. Si dices «5 km», Tesela se queda con el número.',
+      'Cada meta guarda su diario, y su Tesela cuenta cómo has ido mejorando.',
+      'Recordatorios: elige una hora y Tesela te avisa los días que toca, solo si aún no lo has hecho.',
+      'Puedes poner un hábito en pausa y retomarlo cuando quieras. Sus marcas se quedan y siguen en tus recaps.',
+      'El recap del mes cuenta también tus metas.',
+      'Al final de tu primera semana, Tesela te enseña su bonsái.',
+      'Más luz en el detalle de los hábitos, Recaps y Perfil.',
+    ],
+  },
+  {
     v: 'beta 0.10',
     fecha: '11 dic 2026',
     items: [

@@ -70,7 +70,7 @@ export default function Cuenta() {
       {sync.userId ? (
         <Enter>
           <T v="h1">Tu cuenta</T>
-          <T v="sec" style={{ marginTop: 8 }}>Tus hábitos, objetivos y marcas se guardan en tu cuenta y se sincronizan entre tus dispositivos.</T>
+          <T v="sec" style={{ marginTop: 8 }}>Tus hábitos, metas y marcas se guardan en tu cuenta y se sincronizan entre tus dispositivos.</T>
           <Card style={{ marginTop: 18, gap: 6 }}>
             <T v="small">Email</T>
             <T v="name">{sync.email}</T>

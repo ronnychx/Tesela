@@ -11,10 +11,10 @@ import MetaDetail from './src/screens/MetaDetail';
 import MetaTesela from './src/screens/MetaTesela';
 import { CerrarSheet, Conseguida, CrearMeta, ElegirSheet, UnirSheet } from './src/screens/MetaSheets';
 import { dueMeta } from './src/metas';
+import { askNotify, syncReminders } from './src/remind';
 import Recaps from './src/screens/Recaps';
 import Perfil from './src/screens/Perfil';
 import HabitDetail from './src/screens/HabitDetail';
-import GoalDetail from './src/screens/GoalDetail';
 import Crear from './src/screens/Crear';
 import Ajustes from './src/screens/Ajustes';
 import Bienvenida from './src/screens/Bienvenida';
@@ -52,7 +52,7 @@ function Shell() {
   const wide = width >= 900; // ordenador o tablet en horizontal: barra lateral
   const [tab, setTab] = useState<Tab>('hoy');
   const [stack, setStack] = useState<Route[]>([]);
-  const [create, setCreate] = useState<{ open: boolean; kind: 'habit' | 'goal'; editId?: string }>({ open: false, kind: 'habit' });
+  const [create, setCreate] = useState<{ open: boolean; editId?: string }>({ open: false });
   const [msg, setMsg] = useState('');
   const [installOpen, setInstallOpen] = useState(false);
   const [chooser, setChooser] = useState(false);
@@ -94,8 +94,16 @@ function Shell() {
     setTab: (t: Tab) => { setStack([]); setTab(t); },
     push: (r: Route) => setStack((s) => [...s, r]),
     back: () => setStack((s) => s.slice(0, -1)),
-    openCreate: (kind: 'habit' | 'goal' = 'habit') => setCreate({ open: true, kind }),
-    openEdit: (kind: 'habit' | 'goal', id: string) => setCreate({ open: true, kind, editId: id }),
+    openCreate: () => setCreate({ open: true }),
+    openEdit: (_kind: 'habit', id: string) => setCreate({ open: true, editId: id }),
+    askNotify: () => {
+      askNotify().then((st) => {
+        if (st === 'install') { toast('Para que te avise, añade Tesela a tu pantalla de inicio.'); setInstallOpen(true); }
+        else if (st === 'denied') toast('Las notificaciones están bloqueadas para Tesela en este móvil.');
+        else if (st === 'unsupported') toast('Este navegador no puede enviar avisos.');
+        else if (st === 'granted') toast('Avisos activados.');
+      });
+    },
     toast,
     openInstall: () => setInstallOpen(true),
     openChooser: () => setChooser(true),
@@ -109,7 +117,6 @@ function Shell() {
   const top = stack[stack.length - 1];
   let screen: React.ReactNode;
   if (top?.name === 'habit') screen = <HabitDetail id={top.id} />;
-  else if (top?.name === 'goal') screen = <GoalDetail id={top.id} />;
   else if (top?.name === 'meta') screen = <MetaDetail id={top.id} />;
   else if (top?.name === 'metaTesela') screen = <MetaTesela id={top.id} />;
   else if (top?.name === 'ajustes') screen = <Ajustes />;
@@ -132,6 +139,9 @@ function Shell() {
     if (isStandalone() && !s.installedAt) markInstalled();
     return onInstallChange(() => { if (wasJustInstalled()) markInstalled(); });
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Recordatorios: el servidor sabe qué avisar y qué ya está hecho
+  useEffect(() => { if (ready) syncReminders(s); }, [ready, s.habits, s.marks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Al abrir (pasada la apertura y la bienvenida), si una meta ha llegado a su fecha, se pregunta «¿la conseguiste?».
   useEffect(() => {
@@ -163,7 +173,7 @@ function Shell() {
               <Text style={st.toastText}>{msg}</Text>
             </Animated.View>
           )}
-          <CrearMemo open={create.open} initial={create.kind} editId={create.editId} onClose={closeCreate} />
+          <CrearMemo open={create.open} editId={create.editId} onClose={closeCreate} />
           {update && !splash ? <UpdateBanner /> : null}
           <ElegirSheet open={chooser} onClose={() => setChooser(false)} />
           <CrearMeta open={metaSheet.open} editId={metaSheet.editId} withHabit={metaSheet.withHabit} onClose={() => setMetaSheet((m) => ({ ...m, open: false }))} />

@@ -100,7 +100,7 @@ type Ctx = {
   ready: boolean;
   set: (fn: (s: State) => State) => void;
   toggleMark: (habitId: string, date?: string) => boolean; // devuelve si queda marcado
-  saveMark: (habitId: string, date: string, value?: number, note?: string) => void;
+  saveMark: (habitId: string, date: string, value?: number, note?: string, unit?: string) => void;
   setPriority: (text: string) => void;
   togglePriority: () => void;
   addHabit: (h: Omit<Habit, 'id' | 'createdAt'>) => string;
@@ -109,11 +109,8 @@ type Ctx = {
   linkHabit: (habitId: string, metaId: string | null) => void;
   closeMeta: (id: string, how: 'done' | 'left') => void;
   reopenMeta: (id: string) => void;
-  addGoal: (g: Omit<Goal, 'id' | 'createdAt'>) => void;
   updateHabit: (id: string, patch: Partial<Omit<Habit, 'id' | 'createdAt'>>) => void;
-  updateGoal: (id: string, patch: Partial<Omit<Goal, 'id' | 'createdAt'>>) => void;
-  addEntry: (goalId: string, amount: number) => void;
-  remove: (kind: 'habit' | 'goal' | 'meta', id: string) => void;
+  remove: (kind: 'habit' | 'meta', id: string) => void;
   reset: (demo: boolean) => void;
   setSettings: (p: Partial<Settings>) => void;
   replaceAll: (st: State) => void;
@@ -211,12 +208,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }));
         return !exists;
       },
-      saveMark: (habitId, date, value, note) =>
+      saveMark: (habitId, date, value, note, unit) =>
         set((p) => ({
           ...p,
           marks: [
             ...p.marks.filter((m) => !(m.habitId === habitId && m.date === date)),
-            { habitId, date, value, note, at: p.marks.find((m) => m.habitId === habitId && m.date === date)?.at ?? (date === today() ? new Date().toISOString() : undefined) },
+            { habitId, date, value, ...(unit ? { unit } : {}), note, at: p.marks.find((m) => m.habitId === habitId && m.date === date)?.at ?? (date === today() ? new Date().toISOString() : undefined) },
           ],
         })),
       setPriority: (text) =>
@@ -247,10 +244,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       linkHabit: (habitId, metaId) => set((p) => retone({ ...p, habits: p.habits.map((h) => (h.id === habitId ? { ...h, metaId: metaId ?? undefined } : h)) })),
       closeMeta: (id, how) => set((p) => ({ ...p, metas: p.metas.map((m) => (m.id === id ? { ...m, closed: { date: today(), how, habits: p.habits.filter((h) => h.metaId === id).map((h) => h.id) } } : m)) })),
       reopenMeta: (id) => set((p) => ({ ...p, metas: p.metas.map((m) => (m.id === id ? { ...m, closed: undefined } : m)) })),
-      addGoal: (g) => set((p) => ({ ...p, goals: [...p.goals, { ...g, id: uid(), createdAt: today() }] })),
       updateHabit: (id, patch) => set((p) => ({ ...p, habits: p.habits.map((h) => (h.id === id ? { ...h, ...patch } : h)) })),
-      updateGoal: (id, patch) => set((p) => ({ ...p, goals: p.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)) })),
-      addEntry: (goalId, amount) => set((p) => ({ ...p, entries: [...p.entries, { id: uid(), goalId, date: today(), amount }] })),
       remove: (kind, id) =>
         set((p) =>
           kind === 'meta'

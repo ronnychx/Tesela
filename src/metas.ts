@@ -1,4 +1,5 @@
 // Metas: lo que quieres conseguir. Sin números: su camino son los días en que hiciste algo por ella.
+import { fmtValue, markUnit } from './hice';
 import { Habit, Meta, State } from './types';
 import { addDays, daysBetween, MESES, monthKey, monthName, parse, today } from './dates';
 
@@ -78,11 +79,30 @@ export function metaStory(s: State, m: Meta): string[] {
     const best = [...months.entries()].sort((a, b) => b[1] - a[1])[0][0];
     out.push(`Tu mejor época, ${monthName(best)}.`);
   }
+  const evo = metaEvolution(s, m);
+  if (evo) out.push(evo);
   // Una nota que escribiste por el camino
   const ids = new Set(habits.map((h) => h.id));
   const note = s.marks.filter((k) => ids.has(k.habitId) && k.note && k.date >= m.createdAt && k.date <= end).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
   if (note?.note) out.push(`«${note.note}»`);
   return out;
+}
+// Tu evolución: la serie de números de una misma unidad (lo que más apuntaste) — del primero al mejor
+export function metaEvolution(s: State, m: Meta): string | null {
+  const end = m.closed?.date ?? today();
+  const byId = new Map(habitsOf(s, m).map((h) => [h.id, h]));
+  const pts = s.marks.filter((k) => byId.has(k.habitId) && k.value != null && k.date >= m.createdAt && k.date <= end)
+    .map((k) => ({ d: k.date, v: k.value!, u: markUnit(k, byId.get(k.habitId)) })).filter((p) => p.u)
+    .sort((a, b) => (a.d < b.d ? -1 : 1));
+  const units = new Map<string, number>();
+  pts.forEach((p) => units.set(p.u, (units.get(p.u) ?? 0) + 1));
+  const top = [...units.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (!top || top[1] < 3) return null;
+  const serie = pts.filter((p) => p.u === top[0]);
+  const first = serie[0];
+  const best = serie.reduce((a, b) => (b.v > a.v ? b : a), first);
+  if (best.v <= first.v) return null;
+  return `Empezaste con ${fmtValue(first.v, top[0])}. El ${fecha(best.d)} llegaste a ${fmtValue(best.v, top[0])}.`;
 }
 export const storyEnd = (m: Meta) => `Y el ${fecha(m.closed?.date ?? today())}, ${m.closed?.how === 'left' ? 'la dejaste aquí' : 'llegaste'}.`;
 
