@@ -4,6 +4,7 @@ import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { Enter, Press } from '../motion';
 import { useStore } from '../store';
+import { Llama } from '../Fuego';
 import { useNav } from '../nav';
 import { Btn, Chevron, Dot, Glow, T } from '../ui';
 import { C, F, PALETTE } from '../theme';
@@ -29,7 +30,10 @@ export default function Metas() {
       <Press onPress={() => nav.push({ name: 'habit', id: h.id })} accessibilityRole="button" accessibilityLabel={`Ver ${h.name}`} scaleTo={0.98}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, borderTopWidth: 1, borderTopColor: 'rgba(244,242,236,0.08)' }}>
         <View style={[{ width: 10, height: 10, borderRadius: 5, backgroundColor: PALETTE[h.color].a }, done && ({ boxShadow: `0 0 8px ${PALETTE[h.color].a}` } as any)]} />
-        <T v="name" style={{ flex: 1, fontWeight: '500' }}>{h.name}</T>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          <T v="name" numberOfLines={1} style={{ flexShrink: 1, fontWeight: '500' }}>{h.name}</T>
+          {h.freq.kind === 'daily' ? <Llama lit={done} size={13} /> : null}
+        </View>
         <T v="small">{done ? 'hecho hoy' : freqLabel(h).toLowerCase()}</T>
         <Chevron />
       </Press>
@@ -89,7 +93,10 @@ export default function Metas() {
               style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
               <Dot color={h.color} />
               <View style={{ flex: 1 }}>
-                <T v="name">{h.name}</T>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <T v="name" numberOfLines={1} style={{ flexShrink: 1 }}>{h.name}</T>
+                  {h.freq.kind === 'daily' ? <Llama lit={!!s.marks.find((k) => k.habitId === h.id && k.date === today())} size={13} /> : null}
+                </View>
                 <T v="small">{freqLabel(h)} · sin meta</T>
               </View>
             </Press>

@@ -11,6 +11,7 @@ import { ColorKey } from '../theme';
 import { Habit } from '../types';
 import MarkSheet from './MarkSheet';
 import QueHiciste from './QueHiciste';
+import { Llama } from '../Fuego';
 import { Enter, ND, Press, anim, tick, useMotion } from '../motion';
 import PriorityCard from './Prioridad';
 import { PALETTE } from '../theme';
@@ -308,7 +309,10 @@ const HabitRow = memo(function HabitRow({ h, i, done, weekDone, sub, metaId, met
         {done ? <Tint color={h.color} /> : null}
         <Dot color={h.color} />
         <Pressable style={{ flex: 1, minWidth: 0, paddingVertical: 2 }} onPress={() => onOpen(h.id)} accessibilityRole="button" accessibilityLabel={`Ver ${h.name}`}>
-          <T v="name">{h.name}</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
+            <T v="name" numberOfLines={1} style={{ flexShrink: 1 }}>{h.name}</T>
+            {h.freq.kind === 'daily' ? <Llama lit={done} /> : null}
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
             <T v="small" numberOfLines={1} style={{ flexShrink: 1 }}>{sub}{metaName ? ' · hacia' : ''}</T>
             {metaName && metaId ? (

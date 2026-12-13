@@ -11,6 +11,7 @@ import { C, F, PALETTE } from '../theme';
 import { addDays, weekLabels, longDate, monthKey, monthName, shortDate, today, weekDays, weekStart } from '../dates';
 import { freqLabel, habitMonth, markOn, marksOf, totalMarks, weekCount } from '../stats';
 import MarkSheet from './MarkSheet';
+import { Llama } from '../Fuego';
 import { Habit } from '../types';
 
 export default function HabitDetail({ id }: { id: string }) {
@@ -58,7 +59,10 @@ export default function HabitDetail({ id }: { id: string }) {
           <Dot color={h.color} size={12} />
           <T v="sec">{h.shared ? 'Compartido · ' : 'Hábito · '}{freqLabel(h).toLowerCase()}</T>
         </View>
-        <T v="h1" style={{ fontSize: 40, lineHeight: 42 }}>{h.name}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <T v="h1" style={{ fontSize: 40, lineHeight: 42, flexShrink: 1 }}>{h.name}</T>
+          {h.freq.kind === 'daily' ? <Llama size={30} lit={!!markOn(s.marks, h.id, today())} /> : null}
+        </View>
         {(() => {
           const m = metaOf(s, h);
           return m ? (

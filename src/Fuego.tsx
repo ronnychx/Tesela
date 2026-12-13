@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { ND } from './motion';
+import { ND, anim, useMotion } from './motion';
 import { T } from './ui';
 import { F } from './theme';
 
@@ -131,6 +131,51 @@ export function FireFill({ r = 26 }: { r?: number }) {
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="100" height="100" fill="url(#firefill)" />
+      </Svg>
+    </View>
+  );
+}
+
+// Llama pequeña junto a los hábitos de «Cada día». Sin hacer, brasa tenue que respira;
+// hecho hoy, se enciende y brilla. El parpadeo va en el compositor (no cuesta al marcar).
+let lid = 0;
+// Silueta de llama con una lengua a la izquierda, y su núcleo claro
+const ICONO = 'M54 4 C60 34 94 54 94 100 C94 130 74 148 50 148 C24 148 6 130 6 104 C6 82 18 68 28 58 C30 74 36 84 46 88 C38 62 42 30 54 4 Z';
+const NUCLEO = 'M52 70 C58 90 74 100 74 120 C74 134 64 142 51 142 C38 142 28 134 28 120 C28 104 40 92 44 82 C46 92 50 96 54 98 C50 88 50 80 52 70 Z';
+export function Llama({ lit = false, size = 15, still = false }: { lit?: boolean; size?: number; still?: boolean }) {
+  const { reduce } = useMotion();
+  const ref = useRef<any>(null);
+  const id = useMemo(() => `llama${++lid}`, []);
+  // Al encenderse (marcar), un pequeño estallido
+  const was = useRef(lit);
+  useEffect(() => {
+    if (lit && !was.current && !reduce) anim(ref.current, [{ transform: 'scale(.5)' }, { transform: 'scale(1.45)', offset: 0.45 }, { transform: 'scale(1)' }], { duration: 480, easing: 'cubic-bezier(.34,1.56,.64,1)', composite: 'add' } as any);
+    was.current = lit;
+  }, [lit]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (reduce || still) return;
+    const a = anim(ref.current, [
+      { transform: 'scale(1,1) rotate(0deg)' }, { transform: 'scale(.94,1.08) rotate(-3deg)', offset: 0.3 },
+      { transform: 'scale(1.04,.95) rotate(2deg)', offset: 0.6 }, { transform: 'scale(.97,1.05) rotate(-1deg)', offset: 0.85 },
+      { transform: 'scale(1,1) rotate(0deg)' },
+    ], { duration: lit ? 900 : 1600, iterations: Infinity, delay: -Math.random() * 1500, easing: 'ease-in-out' });
+    return () => a?.cancel();
+  }, [lit, reduce, still]);
+  const w = size * 0.72;
+  return (
+    <View ref={ref} pointerEvents="none" accessible={false}
+      style={{ width: w, height: size, opacity: lit ? 1 : 0.8, transformOrigin: '50% 90%' as any,
+        ...(Platform.OS === 'web' && lit ? { filter: `drop-shadow(0 0 ${size * 0.35}px rgba(255,90,30,.85))` } as any : {}) }}>
+      <Svg width={w} height={size} viewBox="0 0 100 150">
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={lit ? FUEGO.amarillo : FUEGO.naranja} />
+            <Stop offset="0.55" stopColor={lit ? FUEGO.naranja : FUEGO.rojo} />
+            <Stop offset="1" stopColor={lit ? FUEGO.rojo : FUEGO.brasa} />
+          </LinearGradient>
+        </Defs>
+        {lit ? <Path d={ICONO} fill={`url(#${id})`} /> : <Path d={ICONO} fill="#2a2a2a" stroke="#7a7a7a" strokeWidth={7} strokeLinejoin="round" />}
+        {lit ? <Path d={NUCLEO} fill={FUEGO.blanco} opacity={0.9} /> : null}
       </Svg>
     </View>
   );
