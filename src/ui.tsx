@@ -202,27 +202,28 @@ export const Field = (p: React.ComponentProps<typeof TextInput> & { label: strin
   </View>
 );
 
-export function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+export function Chip({ label, active, onPress, tone }: { label: string; active: boolean; onPress: () => void; tone?: string }) {
+  const on = tone ?? C.hueso;
   const { reduce } = useMotion();
   const ref = useRef<any>(null);
   const first = useRef(true);
   useLayoutEffect(() => {
     if (first.current) { first.current = false; return; }
     if (!reduce) anim(ref.current, active
-      ? [{ backgroundColor: 'rgba(244,242,236,0)', transform: 'scale(.94)' }, { backgroundColor: C.hueso, transform: 'scale(1)' }]
-      : [{ backgroundColor: C.hueso }, { backgroundColor: 'rgba(244,242,236,0)' }], { duration: active ? 320 : 220, easing: active ? SPRING : EASE });
-  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+      ? [{ backgroundColor: 'rgba(244,242,236,0)', transform: 'scale(.94)' }, { backgroundColor: on, transform: 'scale(1)' }]
+      : [{ backgroundColor: on }, { backgroundColor: 'rgba(244,242,236,0)' }], { duration: active ? 320 : 220, easing: active ? SPRING : EASE });
+  }, [active, tone]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Press onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }} scaleTo={0.94}>
-      <View ref={ref} style={[s.chip, active && { backgroundColor: C.hueso, borderColor: C.hueso }]}>
-        <Text style={{ fontFamily: F.texto, fontWeight: '500', fontSize: 14, color: active ? C.negro : C.hueso }}>{label}</Text>
+      <View ref={ref} style={[s.chip, active && { backgroundColor: on, borderColor: on }]}>
+        <Text style={{ fontFamily: F.texto, fontWeight: active && tone ? '700' : '500', fontSize: 14, color: active ? (tone ? '#fff' : C.negro) : C.hueso }}>{label}</Text>
       </View>
     </Press>
   );
 }
 
 // Hoja inferior: entra con muelle y sale deslizando hacia abajo.
-export function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: React.ReactNode }) {
+export function Sheet({ visible, onClose, children, glow }: { visible: boolean; onClose: () => void; children: React.ReactNode; glow?: string | null }) {
   const { reduce, nd } = useMotion();
   const [mounted, setMounted] = useState(visible);
   const a = useRef(new Animated.Value(0)).current;
@@ -254,12 +255,12 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
   if (!mounted) return null;
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose}>
-      <SheetBody a={a} onClose={onClose} backRef={back} panelRef={panel} dialog={dialog}>{children}</SheetBody>
+      <SheetBody a={a} onClose={onClose} backRef={back} panelRef={panel} dialog={dialog} glow={glow}>{children}</SheetBody>
     </Modal>
   );
 }
 
-function SheetBody({ a, onClose, children, backRef, panelRef, dialog }: { a: Animated.Value; onClose: () => void; children: React.ReactNode; backRef: React.MutableRefObject<any>; panelRef: React.MutableRefObject<any>; dialog: boolean }) {
+function SheetBody({ a, onClose, children, backRef, panelRef, dialog, glow }: { a: Animated.Value; onClose: () => void; children: React.ReactNode; backRef: React.MutableRefObject<any>; panelRef: React.MutableRefObject<any>; dialog: boolean; glow?: string | null }) {
   const { reduce } = useMotion();
   // Web: al montarse, la hoja sube con un muelle suave y el fondo se oscurece.
   useLayoutEffect(() => {
@@ -271,6 +272,7 @@ function SheetBody({ a, onClose, children, backRef, panelRef, dialog }: { a: Ani
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const inner = (
     <>
+      {glow !== undefined ? <SheetGlow color={glow} /> : null}
       {dialog ? <View style={{ height: 14 }} /> : <View style={s.handle} />}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14, paddingBottom: 8 }}>
         {children}
@@ -302,6 +304,37 @@ function SheetBody({ a, onClose, children, backRef, panelRef, dialog }: { a: Ani
     </>
   );
 }
+// Tono de color que llena la hoja desde abajo (p. ej. rojo al elegir «Cada día»). Entra y sale fundiéndose.
+function SheetGlow({ color }: { color: string | null }) {
+  const { reduce } = useMotion();
+  const ref = useRef<any>(null);
+  const [c, setC] = useState(color);
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (color) setC(color);
+    if (first.current) { first.current = false; return; }
+    if (!reduce) anim(ref.current, [{ opacity: color ? 0 : 1 }, { opacity: color ? 1 : 0 }], { duration: color ? 520 : 320, easing: EASE, fill: 'forwards' });
+  }, [color]); // eslint-disable-line react-hooks/exhaustive-deps
+  const id = React.useMemo(() => `sg${++gid}`, []);
+  return (
+    <View ref={ref} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: color ? 1 : 0, borderRadius: 28, overflow: 'hidden' }]}>
+      {c ? (
+        <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
+          <Defs>
+            <RadialGradient id={id} cx="50%" cy="100%" rx="90%" ry="85%">
+              <Stop offset="0" stopColor={c} stopOpacity={0.55} />
+              <Stop offset="0.5" stopColor={c} stopOpacity={0.2} />
+              <Stop offset="1" stopColor={c} stopOpacity={0.04} />
+            </RadialGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100" height="100" fill={`url(#${id})`} />
+        </Svg>
+      ) : null}
+      <View style={[StyleSheet.absoluteFill, { borderRadius: 28, borderWidth: 1, borderColor: (c ?? '#000') + '66' }]} />
+    </View>
+  );
+}
+
 export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   const { reduce } = useMotion();
   const a = useRef(new Animated.Value(value ? 1 : 0)).current;

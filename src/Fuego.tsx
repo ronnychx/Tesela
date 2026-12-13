@@ -1,0 +1,137 @@
+// Fuego: al crear un hábito de «Cada día», llamas que suben desde abajo, brasas y el nombre del hábito.
+// Dura menos de dos segundos y un toque lo salta. Con «reducir animaciones» no se enseña.
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { ND } from './motion';
+import { T } from './ui';
+import { F } from './theme';
+
+export const FUEGO = { rojo: '#FF3B2F', brasa: '#D61F1A', naranja: '#FF7A1A', amarillo: '#FFD36B', blanco: '#FFF4D6' };
+const DUR = 1900;
+// Lengua de fuego: punta arriba, base redonda (caja 100 × 150)
+const LLAMA = 'M50 0 C58 34 96 58 96 100 C96 128 76 150 50 150 C24 150 4 128 4 100 C4 58 42 34 50 0 Z';
+
+export default function Fuego({ name, onDone }: { name: string; onDone: () => void }) {
+  const { width: W, height: H } = useWindowDimensions();
+  const v = useRef(new Animated.Value(0)).current;
+  const gone = useRef(false);
+  const done = () => { if (!gone.current) { gone.current = true; onDone(); } };
+  const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+  // Tres capas de llamas: rojas detrás, naranjas en medio, amarillas delante
+  const flames = useMemo(() => {
+    const out: { x: number; w: number; h: number; layer: number; delay: number; flick: number[]; sway: number }[] = [];
+    const layers = [{ n: 9, w: [0.22, 0.34], h: [0.34, 0.52] }, { n: 8, w: [0.16, 0.26], h: [0.24, 0.4] }, { n: 6, w: [0.1, 0.17], h: [0.14, 0.26] }];
+    layers.forEach((L, layer) => {
+      for (let i = 0; i < L.n; i++) {
+        const w = W * rnd(L.w[0], L.w[1]);
+        out.push({ x: (i + 0.5) / L.n * W + rnd(-0.04, 0.04) * W - w / 2, w, h: H * rnd(L.h[0], L.h[1]), layer, delay: rnd(0, 0.12) + layer * 0.03,
+          flick: Array.from({ length: 9 }, () => rnd(0.82, 1.18)), sway: rnd(-10, 10) });
+      }
+    });
+    return out;
+  }, [W, H]); // eslint-disable-line react-hooks/exhaustive-deps
+  const embers = useMemo(() => Array.from({ length: 34 }, () => ({
+    x: rnd(0.05, 0.95) * W, s: rnd(3, 7), rise: H * rnd(0.35, 0.85), drift: rnd(-50, 50), delay: rnd(0.05, 0.45),
+    c: [FUEGO.amarillo, FUEGO.naranja, FUEGO.blanco][Math.floor(rnd(0, 3))],
+  })), [W, H]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    Animated.timing(v, { toValue: 1, duration: DUR, easing: Easing.linear, useNativeDriver: ND }).start(({ finished }) => finished && done());
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const colors = [[FUEGO.brasa, FUEGO.rojo, FUEGO.naranja], [FUEGO.rojo, FUEGO.naranja, FUEGO.amarillo], [FUEGO.naranja, FUEGO.amarillo, FUEGO.blanco]];
+  const steps = (n: number) => Array.from({ length: n }, (_, i) => i / (n - 1));
+
+  return (
+    <Modal visible transparent animationType="none">
+      <Pressable style={StyleSheet.absoluteFill} onPress={done} accessibilityLabel="Saltar">
+        {/* Oscurece la app para que el nombre se lea */}
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,4,3,0.72)', opacity: v.interpolate({ inputRange: [0, 0.1, 0.75, 1], outputRange: [0, 1, 1, 0] }) }]} />
+        {/* Calor: el fondo se tiñe de rojo desde abajo */}
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: v.interpolate({ inputRange: [0, 0.12, 0.7, 1], outputRange: [0, 1, 0.9, 0] }) }]}>
+          <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
+            <Defs>
+              <RadialGradient id="calor" cx="50%" cy="100%" rx="95%" ry="90%">
+                <Stop offset="0" stopColor={FUEGO.naranja} stopOpacity={0.75} />
+                <Stop offset="0.35" stopColor={FUEGO.rojo} stopOpacity={0.5} />
+                <Stop offset="1" stopColor="#0A0A0A" stopOpacity={0.85} />
+              </RadialGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100" height="100" fill="url(#calor)" />
+          </Svg>
+        </Animated.View>
+
+        {flames.map((f, i) => {
+          const d = f.delay;
+          const c = colors[f.layer];
+          const flick = steps(f.flick.length).map((p) => d + p * (0.86 - d));
+          return (
+            <Animated.View key={i} pointerEvents="none" style={{
+              position: 'absolute', left: f.x, bottom: -f.h * 0.18, width: f.w, height: f.h,
+              ...(Platform.OS === 'web' && f.layer === 0 ? { filter: 'blur(5px)' } as any : {}),
+              opacity: v.interpolate({ inputRange: [0, d, d + 0.08, 0.72, 1], outputRange: [0, 0, 0.95, 0.9, 0] }),
+              transform: [
+                { translateY: v.interpolate({ inputRange: [0, d, d + 0.25, 1], outputRange: [f.h, f.h, 0, -f.h * 0.25] }) },
+                { translateX: v.interpolate({ inputRange: flick, outputRange: f.flick.map((k, j) => (j % 2 ? 1 : -1) * f.sway * (k - 0.8)) }) },
+                { scaleY: v.interpolate({ inputRange: flick, outputRange: f.flick }) },
+                { scaleX: v.interpolate({ inputRange: flick, outputRange: f.flick.map((k) => 2 - k) }) },
+              ],
+            }}>
+              <Svg width={f.w} height={f.h} viewBox="0 0 100 150" preserveAspectRatio="none">
+                <Defs>
+                  <LinearGradient id={`ll${i}`} x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor={c[2]} stopOpacity={0} />
+                    <Stop offset="0.35" stopColor={c[2]} stopOpacity={0.9} />
+                    <Stop offset="0.7" stopColor={c[1]} stopOpacity={1} />
+                    <Stop offset="1" stopColor={c[0]} stopOpacity={1} />
+                  </LinearGradient>
+                </Defs>
+                <Path d={LLAMA} fill={`url(#ll${i})`} />
+              </Svg>
+            </Animated.View>
+          );
+        })}
+
+        {embers.map((e, i) => (
+          <Animated.View key={`e${i}`} pointerEvents="none" style={{
+            position: 'absolute', left: e.x, bottom: H * 0.12, width: e.s, height: e.s, borderRadius: e.s, backgroundColor: e.c,
+            shadowColor: FUEGO.naranja, shadowOpacity: 0.9, shadowRadius: 6,
+            opacity: v.interpolate({ inputRange: [0, e.delay, e.delay + 0.05, 0.85, 1], outputRange: [0, 0, 1, 0.8, 0] }),
+            transform: [
+              { translateY: v.interpolate({ inputRange: [0, e.delay, 1], outputRange: [0, 0, -e.rise] }) },
+              { translateX: v.interpolate({ inputRange: [0, e.delay, 1], outputRange: [0, 0, e.drift] }) },
+            ],
+          }} />
+        ))}
+
+        <Animated.View pointerEvents="none" style={{
+          position: 'absolute', left: 24, right: 24, top: H * 0.3, alignItems: 'center',
+          opacity: v.interpolate({ inputRange: [0, 0.18, 0.3, 0.78, 0.95], outputRange: [0, 0, 1, 1, 0] }),
+          transform: [{ scale: v.interpolate({ inputRange: [0, 0.18, 0.32, 1], outputRange: [0.7, 0.7, 1, 1.06] }) }],
+        }}>
+          <T numberOfLines={2} style={{ fontFamily: F.display, fontWeight: '800', fontSize: 52, letterSpacing: -2, lineHeight: 56, textAlign: 'center', color: FUEGO.blanco, textShadowColor: 'rgba(255,90,30,0.85)', textShadowRadius: 28 }}>{name}.</T>
+          <T style={{ fontFamily: F.acento, fontStyle: 'italic', fontWeight: '300', fontSize: 24, color: FUEGO.amarillo, marginTop: 6, textShadowColor: 'rgba(255,60,30,0.7)', textShadowRadius: 16 }}>Cada día.</T>
+        </Animated.View>
+      </Pressable>
+    </Modal>
+  );
+}
+
+// Fondo de fuego para botones: rojo a naranja
+export function FireFill({ r = 26 }: { r?: number }) {
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: r, overflow: 'hidden' }]}>
+      <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
+        <Defs>
+          <LinearGradient id="firefill" x1="0" y1="1" x2="1" y2="0">
+            <Stop offset="0" stopColor={FUEGO.brasa} />
+            <Stop offset="0.55" stopColor={FUEGO.rojo} />
+            <Stop offset="1" stopColor={FUEGO.naranja} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100" height="100" fill="url(#firefill)" />
+      </Svg>
+    </View>
+  );
+}

@@ -5,17 +5,23 @@ import { useStore } from '../store';
 import { Enter } from '../motion';
 import { useNav } from '../nav';
 import { Btn, Chip, Field, Grad, Sheet, T } from '../ui';
-import { C, COLOR_KEYS, ColorKey, PALETTE, baseOf } from '../theme';
+import { C, COLOR_KEYS, ColorKey, F, PALETTE, baseOf } from '../theme';
 import { openMetas } from '../metas';
 import { parseHora } from '../remind';
+import Fuego, { FUEGO, FireFill } from '../Fuego';
+import { Press, useMotion } from '../motion';
 
 export default function Crear({ open, editId, onClose }: { open: boolean; editId?: string; onClose: () => void }) {
   const { s, addHabit, updateHabit, linkHabit } = useStore();
   const nav = useNav();
   const [name, setName] = useState('');
   const [color, setColor] = useState<ColorKey>('ambar');
-  const [daily, setDaily] = useState(true);
+  // 1–6 veces por semana; 7 es «Cada día»
   const [times, setTimes] = useState(3);
+  const [stepper, setStepper] = useState(true);
+  const daily = times === 7;
+  const { reduce } = useMotion();
+  const [fire, setFire] = useState<string | null>(null);
   const [unit, setUnit] = useState('');
   const [remind, setRemind] = useState(false);
   const [hora, setHora] = useState('');
@@ -24,11 +30,11 @@ export default function Crear({ open, editId, onClose }: { open: boolean; editId
 
   useEffect(() => {
     if (!open) return;
-    setName(''); setUnit(''); setErr(''); setDaily(true); setTimes(3); setMetaId(undefined); setRemind(false); setHora('');
+    setName(''); setUnit(''); setErr(''); setTimes(3); setStepper(true); setMetaId(undefined); setRemind(false); setHora('');
     const h = editId ? s.habits.find((x) => x.id === editId) : undefined;
     if (h) {
       setName(h.name); setColor(h.color); setUnit(h.unit ?? ''); setMetaId(openMetas(s).some((m) => m.id === h.metaId) ? h.metaId : undefined);
-      if (h.freq.kind === 'weekly') { setDaily(false); setTimes(h.freq.times); }
+      if (h.freq.kind === 'weekly') setTimes(h.freq.times); else { setTimes(7); setStepper(false); }
       if (h.remind) { setRemind(true); setHora(h.remind); }
       return;
     }
@@ -55,14 +61,16 @@ export default function Crear({ open, editId, onClose }: { open: boolean; editId
       nav.toast('Cambios guardados.');
     } else {
       addHabit({ ...data, metaId });
-      nav.toast(`${name.trim()}: hábito creado.`);
+      if (daily && !reduce) setFire(name.trim()); // el toast llega cuando se apaga el fuego
+      else nav.toast(`${name.trim()}: hábito creado.`);
     }
     if (r) nav.askNotify();
     onClose();
   };
 
   return (
-    <Sheet visible={open} onClose={onClose}>
+    <>
+    <Sheet visible={open} onClose={onClose} glow={daily ? FUEGO.rojo : null}>
       <T v="h2" style={{ fontSize: 24 }}>{editing ? 'Editar hábito' : 'Nuevo hábito'}</T>
       <Field label="Nombre" value={name} onChangeText={(v) => { setName(v); setErr(''); }}
         placeholder="Correr, Leer, Escribir…" autoFocus={!editing} />
@@ -95,15 +103,17 @@ export default function Crear({ open, editId, onClose }: { open: boolean; editId
       <View style={{ gap: 8 }}>
         <T v="small">Frecuencia</T>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Chip label="Cada día" active={daily} onPress={() => setDaily(true)} />
-          <Chip label="Veces por semana" active={!daily} onPress={() => setDaily(false)} />
+          <Chip label="Cada día" active={daily} tone={FUEGO.rojo} onPress={() => { setTimes(7); setStepper(false); }} />
+          <Chip label="Veces por semana" active={!daily} onPress={() => { if (daily) setTimes(6); setStepper(true); }} />
         </View>
-        {!daily && (
+        {stepper && (
           <Enter dy={-6} duration={240}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 }}>
-              <Btn title="−" kind="secondary" onPress={() => setTimes((x) => Math.max(1, x - 1))} style={{ width: 52, paddingHorizontal: 0 }} />
-              <Enter key={times} dy={0} scale={0.9} duration={220} style={{ flex: 1, alignItems: 'center' }}><T v="h2">{times} {times === 1 ? 'vez' : 'veces'} por semana</T></Enter>
-              <Btn title="+" kind="secondary" onPress={() => setTimes((x) => Math.min(6, x + 1))} style={{ width: 52, paddingHorizontal: 0 }} />
+              <Btn title="−" kind="secondary" onPress={() => setTimes((x) => Math.max(1, x - 1))} style={{ width: 52, paddingHorizontal: 0 }} label="Menos veces" />
+              <Enter key={times} dy={0} scale={0.9} duration={220} style={{ flex: 1, alignItems: 'center' }}>
+                <T v="h2" style={daily ? { color: FUEGO.amarillo, textShadowColor: 'rgba(255,70,30,0.7)', textShadowRadius: 14 } : undefined}>{daily ? 'Cada día' : `${times} ${times === 1 ? 'vez' : 'veces'} por semana`}</T>
+              </Enter>
+              <Btn title="+" kind="secondary" onPress={() => setTimes((x) => Math.min(7, x + 1))} style={{ width: 52, paddingHorizontal: 0, opacity: daily ? 0.35 : 1 }} disabled={daily} label="Más veces" />
             </View>
           </Enter>
         )}
@@ -127,7 +137,17 @@ export default function Crear({ open, editId, onClose }: { open: boolean; editId
 
       {err ? <Enter key={err} dx={8} dy={0} duration={260}><T v="small" style={{ color: C.error }}>{err}</T></Enter> : null}
       {editing ? <T v="small">Tus marcas se quedan como están; los cambios cuentan desde hoy.</T> : null}
-      <Btn title={editing ? 'Guardar cambios' : 'Crear'} onPress={save} style={{ marginTop: 4 }} />
+      {daily ? (
+        <Press onPress={save} accessibilityRole="button" accessibilityLabel={editing ? 'Guardar cambios' : 'Crear'} scaleTo={0.97}
+          style={{ height: 52, borderRadius: 26, marginTop: 4, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', shadowColor: FUEGO.rojo, shadowOpacity: 0.55, shadowRadius: 18 }}>
+          <FireFill r={26} />
+          <T style={{ fontFamily: F.texto, fontWeight: '700', fontSize: 16, color: '#fff' }}>{editing ? 'Guardar cambios' : 'Crear'}</T>
+        </Press>
+      ) : (
+        <Btn title={editing ? 'Guardar cambios' : 'Crear'} onPress={save} style={{ marginTop: 4 }} />
+      )}
     </Sheet>
+    {fire ? <Fuego name={fire} onDone={() => { nav.toast(`${fire}: hábito creado.`); setFire(null); }} /> : null}
+    </>
   );
 }
