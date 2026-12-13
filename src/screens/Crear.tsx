@@ -8,6 +8,8 @@ import { Btn, Chip, Field, Grad, Sheet, T } from '../ui';
 import { C, COLOR_KEYS, ColorKey, F, PALETTE, baseOf } from '../theme';
 import { openMetas } from '../metas';
 import { parseHora } from '../remind';
+import { DIAS_CORTOS, daysLabel } from '../stats';
+import { Frequency } from '../types';
 import Fuego, { FUEGO, FireFill } from '../Fuego';
 import { Press, useMotion } from '../motion';
 
@@ -19,7 +21,9 @@ export default function Crear({ open, editId, onClose }: { open: boolean; editId
   // 1–6 veces por semana; 7 es «Cada día»
   const [times, setTimes] = useState(3);
   const [stepper, setStepper] = useState(true);
-  const daily = times === 7;
+  const [porDias, setPorDias] = useState(false); // «Días concretos»
+  const [dias, setDias] = useState<number[]>([0, 2, 4]);
+  const daily = porDias ? dias.length === 7 : times === 7;
   const { reduce } = useMotion();
   const [fire, setFire] = useState<string | null>(null);
   const [unit, setUnit] = useState('');
@@ -30,11 +34,13 @@ export default function Crear({ open, editId, onClose }: { open: boolean; editId
 
   useEffect(() => {
     if (!open) return;
-    setName(''); setUnit(''); setErr(''); setTimes(3); setStepper(true); setMetaId(undefined); setRemind(false); setHora('');
+    setName(''); setUnit(''); setErr(''); setTimes(3); setStepper(true); setPorDias(false); setDias([0, 2, 4]); setMetaId(undefined); setRemind(false); setHora('');
     const h = editId ? s.habits.find((x) => x.id === editId) : undefined;
     if (h) {
       setName(h.name); setColor(h.color); setUnit(h.unit ?? ''); setMetaId(openMetas(s).some((m) => m.id === h.metaId) ? h.metaId : undefined);
-      if (h.freq.kind === 'weekly') setTimes(h.freq.times); else { setTimes(7); setStepper(false); }
+      if (h.freq.kind === 'weekly') setTimes(h.freq.times);
+      else if (h.freq.kind === 'days') { setPorDias(true); setDias(h.freq.days); setStepper(false); }
+      else { setTimes(7); setStepper(false); }
       if (h.remind) { setRemind(true); setHora(h.remind); }
       return;
     }
@@ -53,7 +59,9 @@ export default function Crear({ open, editId, onClose }: { open: boolean; editId
       if (!x) return setErr('Escribe la hora así: 19:30.');
       r = x;
     }
-    const data = { name: name.trim(), color, freq: daily ? { kind: 'daily' as const } : { kind: 'weekly' as const, times }, unit: unit.trim() || undefined, remind: r };
+    if (porDias && !dias.length) return setErr('Elige al menos un día.');
+    const freq: Frequency = daily ? { kind: 'daily' } : porDias ? { kind: 'days', days: [...dias].sort() } : { kind: 'weekly', times };
+    const data = { name: name.trim(), color, freq, unit: unit.trim() || undefined, remind: r };
     if (editing) {
       updateHabit(editId!, data);
       const was = s.habits.find((x) => x.id === editId)?.metaId;
@@ -103,10 +111,29 @@ export default function Crear({ open, editId, onClose }: { open: boolean; editId
       <View style={{ gap: 8 }}>
         <T v="small">Frecuencia</T>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Chip label="Cada día" active={daily} tone={FUEGO.rojo} onPress={() => { setTimes(7); setStepper(false); }} />
-          <Chip label="Veces por semana" active={!daily} onPress={() => { if (daily) setTimes(6); setStepper(true); }} />
+          <Chip label="Cada día" active={daily} tone={FUEGO.rojo} onPress={() => { setTimes(7); setStepper(false); setPorDias(false); }} />
+          <Chip label="Veces por semana" active={!daily && !porDias} onPress={() => { if (daily || porDias) setTimes(Math.min(times, 6)); setStepper(true); setPorDias(false); }} />
+          <Chip label="Días concretos" active={porDias && !daily} onPress={() => { setPorDias(true); setStepper(false); if (dias.length === 7) setDias([0, 2, 4]); setErr(''); }} />
         </View>
-        {stepper && (
+        {porDias && (
+          <Enter dy={-6} duration={240}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+              {DIAS_CORTOS.map((d, i) => {
+                const on = dias.includes(i);
+                return (
+                  <Press key={d} onPress={() => { setErr(''); setDias((x) => (on ? x.filter((k) => k !== i) : [...x, i])); }} scaleTo={0.9}
+                    accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'][i]}
+                    style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
+                      borderColor: on ? (daily ? FUEGO.rojo : C.hueso) : C.borde, backgroundColor: on ? (daily ? FUEGO.rojo : C.hueso) : 'transparent' }}>
+                    <T style={{ fontFamily: F.texto, fontWeight: '600', fontSize: 15, color: on ? (daily ? '#fff' : C.negro) : C.hueso }}>{d}</T>
+                  </Press>
+                );
+              })}
+            </View>
+            <T v="small" style={{ marginTop: 8 }}>{dias.length ? `${daysLabel(dias)}. Los otros días no te cuenta como pendiente.` : 'Toca los días que quieres hacerlo.'}</T>
+          </Enter>
+        )}
+        {stepper && !porDias && (
           <Enter dy={-6} duration={240}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 }}>
               <Btn title="−" kind="secondary" onPress={() => setTimes((x) => Math.max(1, x - 1))} style={{ width: 52, paddingHorizontal: 0 }} label="Menos veces" />

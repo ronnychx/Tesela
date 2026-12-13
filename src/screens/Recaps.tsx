@@ -4,7 +4,7 @@ import { useStore } from '../store';
 import { Btn, Chip, Dot, Glow, T } from '../ui';
 import { C, F, PALETTE } from '../theme';
 import { monthKey, monthName, prevMonth, shortDate, today, weekDays } from '../dates';
-import { monthRecap, recapIntent, weekRecap } from '../recap';
+import { horaLine, monthRecap, recapIntent, weekRecap } from '../recap';
 import { ColorKey } from '../theme';
 import { Enter, Press, useMotion } from '../motion';
 import Bonsai from '../Bonsai';
@@ -51,8 +51,9 @@ export default function Recaps() {
     const text = got ? `${m.name}: llegaste.` : `Hacia ${m.name}, ${n === 1 ? 'un día' : `${n} días`}.`;
     return { m, n, got, text };
   }).filter((x) => x.got || (x.n > 0 && !(x.m.closed && x.m.closed.date < (mode === 'month' ? key + '-01' : days[0])))).sort((a, b) => Number(b.got) - Number(a.got) || b.n - a.n).slice(0, 2);
-  const extra = (rc.priorities > 0 ? 1 : 0) + (rc.returns > 0 ? 1 : 0);
-  const maxLines = (rc.goals.length || metaLines.length ? 4 : 5) - (metaLines.length > 1 ? 1 : 0) - (extra === 2 ? 1 : 0) - (rc.sub.length > 38 ? 1 : 0); // si la frase ocupa dos líneas, un hábito menos
+  const hora = horaLine(s.marks, new Set(habits.map((h) => h.id)), inPeriod);
+  const extra = (rc.priorities > 0 ? 1 : 0) + (rc.returns > 0 ? 1 : 0) + (hora ? 1 : 0);
+  const maxLines = (rc.goals.length || metaLines.length ? 4 : 5) - (metaLines.length > 1 ? 1 : 0) - (extra >= 2 ? extra - 1 : 0) - (rc.sub.length > 38 ? 1 : 0); // si la frase ocupa dos líneas, un hábito menos
   // Brillo del borde dorado: parte de los días del periodo con la prioridad cumplida.
   const goldK = rc.priorities ? Math.min(1, rc.priorities / Math.max(1, rc.daysSoFar)) : 0;
   const top = rc.lines[0]?.habit;
@@ -136,7 +137,7 @@ export default function Recaps() {
                   Tu bonsái{'\n'}{mode === 'month' ? `de ${monthName(key)}` : 'de la semana'}.
                 </T>
                 <T v="accent" style={{ fontSize: 16, lineHeight: 20, color: '#c9c6be', marginTop: 4 }}>{rc.sub}</T>
-                {(rc.priorities > 0 || rc.returns > 0) && (
+                {(rc.priorities > 0 || rc.returns > 0 || !!hora) && (
                   <View style={{ marginTop: 10, gap: 3 }}>
                     {rc.priorities > 0 && (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
@@ -147,6 +148,7 @@ export default function Recaps() {
                     {rc.returns > 0 && (
                       <T v="small" style={{ fontSize: 12.5, color: '#c9c6be', paddingLeft: rc.priorities > 0 ? 14 : 0 }}>Volviste {rc.returns === 1 ? 'una vez' : `${rc.returns} veces`} después de parar unos días.</T>
                     )}
+                    {hora ? <T v="small" style={{ fontSize: 12.5, color: '#c9c6be', paddingLeft: rc.priorities > 0 ? 14 : 0 }}>{hora}</T> : null}
                   </View>
                 )}
                 <View style={{ marginTop: 14, gap: 9 }}>

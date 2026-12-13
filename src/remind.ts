@@ -3,8 +3,8 @@
 // en que no hace falta avisar (ya hecho, o semana cumplida). El servidor mira cada 5 minutos.
 import { Platform } from 'react-native';
 import { State } from './types';
-import { addDays, today, weekStart } from './dates';
-import { weekCount, weeklyTarget } from './stats';
+import { addDays, monthKey, monthName, today, weekDays, weekStart } from './dates';
+import { dueOn, weekCount, weeklyTarget } from './stats';
 import { isStandalone } from './web';
 import { SUPABASE_URL } from './supabase';
 
@@ -67,10 +67,31 @@ export function reminderPayload(s: State) {
       if (i === 0 && s.marks.some((m) => m.habitId === h.id && m.date === t)) skip.push(d);
       // semana cumplida: el resto de esa semana no se avisa
       if (h.freq.kind === 'weekly' && weekStart(d) === weekStart(t) && weekCount(s.marks, h, t) >= weeklyTarget(h)) skip.push(d);
+      // días concretos: solo los días que toca
+      if (h.freq.kind === 'days' && !dueOn(h, d)) skip.push(d);
     }
-    return { id: h.id, name: h.name, time: h.remind!, skip: [...new Set(skip)] };
+    return { id: h.id, name: h.name, time: h.remind!, skip: [...new Set(skip)], ...(h.freq.kind === 'days' ? { days: h.freq.days } : {}) };
   });
-  return { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, reminders: list };
+  return { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, reminders: [...list, ...(s.settings.avisos === false ? [] : avisos(s))] };
+}
+
+// Avisos de un día concreto (próximas dos semanas): recap del mes y de la semana listos, y fechas de metas.
+export function avisos(s: State) {
+  const t = today();
+  const out: { id: string; date: string; time: string; text: string }[] = [];
+  const active = s.habits.some((h) => !h.archived);
+  for (let i = 0; i < 14; i++) {
+    const d = addDays(t, i);
+    const endMonth = addDays(d, 1).slice(0, 7) !== d.slice(0, 7);
+    if (active && endMonth) out.push({ id: `mes-${d}`, date: d, time: '20:30', text: `Tu bonsái de ${monthName(monthKey(d))} está listo.` });
+    else if (active && weekDays(d)[6] === d) out.push({ id: `semana-${d}`, date: d, time: '19:30', text: 'Tu semana está lista.' });
+  }
+  s.metas.filter((m) => !m.closed && m.date).forEach((m) => {
+    const eve = addDays(m.date!, -1);
+    if (eve >= t && eve <= addDays(t, 13)) out.push({ id: `meta-${m.id}-1`, date: eve, time: '10:00', text: `Mañana es ${m.name}.` });
+    if (m.date! >= t && m.date! <= addDays(t, 13)) out.push({ id: `meta-${m.id}-0`, date: m.date!, time: '09:00', text: `Hoy es ${m.name}.` });
+  });
+  return out;
 }
 
 let lastSent = (() => { try { return g.localStorage?.getItem(KEY) ?? ''; } catch { return ''; } })();

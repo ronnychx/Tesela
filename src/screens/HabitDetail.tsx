@@ -9,9 +9,10 @@ import { metaOf } from '../metas';
 import { markUnit } from '../hice';
 import { C, F, PALETTE } from '../theme';
 import { addDays, weekLabels, longDate, monthKey, monthName, shortDate, today, weekDays, weekStart } from '../dates';
-import { freqLabel, habitMonth, markOn, marksOf, totalMarks, weekCount } from '../stats';
+import { freqLabel, habitMonth, markOn, marksOf, totalMarks, weekCount, weeklyTarget } from '../stats';
 import MarkSheet from './MarkSheet';
 import { Llama } from '../Fuego';
+import { Piezas } from '../Piezas';
 import { Habit } from '../types';
 
 export default function HabitDetail({ id }: { id: string }) {
@@ -61,7 +62,7 @@ export default function HabitDetail({ id }: { id: string }) {
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <T v="h1" style={{ fontSize: 40, lineHeight: 42, flexShrink: 1 }}>{h.name}</T>
-          {h.freq.kind === 'daily' ? <Llama size={30} lit={!!markOn(s.marks, h.id, today())} /> : null}
+          {h.freq.kind === 'daily' ? <Llama size={30} lit={!!markOn(s.marks, h.id, today())} /> : <Piezas n={weeklyTarget(h)} filled={weekCount(s.marks, h, today())} color={h.color} size={13} />}
         </View>
         {(() => {
           const m = metaOf(s, h);
@@ -115,7 +116,7 @@ export default function HabitDetail({ id }: { id: string }) {
                     {days.map((d) => m.marks.includes(d)
                       ? <Grad key={d} color={h.color} w={0} h={26} r={8} style={{ flex: 1 }} />
                       : <View key={d} style={{ flex: 1, height: 26, borderRadius: 8, backgroundColor: d > t ? 'transparent' : C.elevado, borderWidth: d === t && m.name === 'Tú' ? 2 : 0, borderColor: color.a }} />)}
-                    <T v="num" style={{ width: 36, textAlign: 'right', fontSize: 14 }}>{n}/{h.freq.kind === 'weekly' ? h.freq.times : 7}</T>
+                    <T v="num" style={{ width: 36, textAlign: 'right', fontSize: 14 }}>{n}/{weeklyTarget(h)}</T>
                   </View>
                 );
               })}
@@ -142,8 +143,8 @@ export default function HabitDetail({ id }: { id: string }) {
           ) : (
             <Card style={{ flex: 1 }}>
               <T v="small">Esta semana</T>
-              <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 28, letterSpacing: -1, color: C.hueso, marginTop: 6 }}>{weekCount(s.marks, h, t)}<T v="sec"> de {h.freq.kind === 'weekly' ? h.freq.times : 7}</T></T>
-              <T v="small">{h.freq.kind === 'weekly' ? 'veces' : 'días'}</T>
+              <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 28, letterSpacing: -1, color: C.hueso, marginTop: 6 }}>{weekCount(s.marks, h, t)}<T v="sec"> de {weeklyTarget(h)}</T></T>
+              <T v="small">{h.freq.kind === 'daily' ? 'días' : 'veces'}</T>
             </Card>
           )}
         </View>

@@ -5,7 +5,7 @@
 // Las 55 frases aprobadas el 11 dic están en tono-de-voz.md.
 import { State } from './types';
 import { addDays, daysBetween, DIAS, MESES, monthKey, prevMonth, today, weekday, weekDays, weekStart } from './dates';
-import { markOn, weekCount, weeklyTarget } from './stats';
+import { dueOn, markOn, weekCount, weeklyTarget } from './stats';
 
 export type Opening = { t: string; s: string; gold?: boolean; type: string; key: string };
 type Hist = { k: string; type: string; t: string; d: string };
@@ -35,7 +35,7 @@ export function pickOpening(s: State, now = new Date()): Opening {
   const wk = weekStart(t);
 
   // Ayer: ¿todo lo diario hecho?
-  const daily = habits.filter((h) => h.freq.kind === 'daily' && h.createdAt <= y);
+  const daily = habits.filter((h) => dueOn(h, y) && h.createdAt <= y); // diarios y los de días concretos que tocaban ayer
   const allYesterday = daily.length > 0 && daily.every((h) => markOn(s.marks, h.id, y));
   // Prioridades
   const prioY = s.priorities.find((p) => p.date === y);

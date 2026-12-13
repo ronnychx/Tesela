@@ -81,6 +81,7 @@ export const mergeStates = (a: State, b: State): State => {
     onboarded: a.onboarded || b.onboarded,
     gender: a.gender || b.gender,
     firstWeekSeen: a.firstWeekSeen || b.firstWeekSeen,
+    hitos: Object.fromEntries([...new Set([...Object.keys(a.hitos ?? {}), ...Object.keys(b.hitos ?? {})])].map((k) => [k, Math.max(a.hitos?.[k] ?? 0, b.hitos?.[k] ?? 0)])),
     installedAt: a.installedAt || b.installedAt, // instalada en algún móvil: no se vuelve a pedir
     onboardedAt: [a.onboardedAt, b.onboardedAt].filter(Boolean).sort()[0],
     demo: false,

@@ -106,6 +106,25 @@ function recap(habits: Habit[], marks: Mark[], goals: Goal[], entries: GoalEntry
   return { daysWithSomething, daysSoFar: days.length, sub, priorities, returns, lines, goals: goalLines, fill };
 }
 
+// «Eres de mañanas»: a qué hora sueles marcar en el periodo (hace falta la hora de al menos 6 marcas
+// y que casi todas caigan en la misma franja).
+export function horaLine(marks: Mark[], habitIds: Set<string>, inPeriod: (d: string) => boolean): string | null {
+  const hs = marks.filter((m) => m.at && habitIds.has(m.habitId) && inPeriod(m.date)).map((m) => {
+    const d = new Date(m.at!); return d.getHours() + d.getMinutes() / 60;
+  }).filter((h) => Number.isFinite(h));
+  if (hs.length < 6) return null;
+  const band = (h: number) => (h < 5 ? 2 : h < 13 ? 0 : h < 20 ? 1 : 2); // mañana · tarde · noche (de madrugada cuenta como noche)
+  const counts = [0, 0, 0];
+  hs.forEach((h) => counts[band(h)]++);
+  const top = counts.indexOf(Math.max(...counts));
+  if (counts[top] / hs.length < 0.6) return null;
+  const mine = hs.filter((h) => band(h) === top).sort((a, b) => a - b);
+  const med = Math.round(mine[Math.floor(mine.length / 2)]);
+  const h12 = med % 12 === 0 ? 12 : med % 12;
+  const part = med < 5 || med >= 20 ? 'de la noche' : med < 13 ? 'de la mañana' : 'de la tarde';
+  return `${['Eres de mañanas', 'Eres de tardes', 'Eres de noches'][top]}. Sueles marcar sobre las ${h12} ${part}.`;
+}
+
 // Para abrir Recaps directamente en «Semana» (desde la tarjeta de la primera semana)
 export const recapIntent: { mode: 'week' | null } = { mode: null };
 

@@ -6,18 +6,20 @@ import { useNav } from '../nav';
 import { Avatars, Card, CheckCircle, Dot, T } from '../ui';
 import { C, F } from '../theme';
 import { daysBetween, today, weekDays } from '../dates';
-import { freqLabel, markOn, totalMarks, weekCount, weeklyTarget } from '../stats';
+import { dueOn, freqLabel, markOn, totalMarks, weekCount, weeklyTarget } from '../stats';
 import { ColorKey } from '../theme';
 import { Habit } from '../types';
 import MarkSheet from './MarkSheet';
 import QueHiciste from './QueHiciste';
 import { Llama } from '../Fuego';
+import { Piezas } from '../Piezas';
+import { DiaCompleto, HITOS, Hito } from '../Hito';
 import { Enter, ND, Press, anim, tick, useMotion } from '../motion';
 import PriorityCard from './Prioridad';
 import { PALETTE } from '../theme';
 import Bonsai from '../Bonsai';
 import { useSync } from '../cloud';
-import { metaOf, openMetas } from '../metas';
+import { fecha, metaOf, openMetas } from '../metas';
 import { browserKind } from '../web';
 import { recapIntent } from '../recap';
 
@@ -27,6 +29,9 @@ export default function Hoy() {
   const t = today();
   const [sheet, setSheet] = useState<Habit | null>(null);
   const [ask, setAsk] = useState<string | null>(null);
+  const [hito, setHito] = useState<{ name: string; n: number; color: ColorKey; since?: string } | null>(null);
+  const [burst, setBurst] = useState(0);
+  const burstAfter = useRef(false);
   const closeAsk = useCallback(() => setAsk(null), []);
 
   const prio = s.priorities.find((p) => p.date === t);
@@ -37,7 +42,8 @@ export default function Hoy() {
 
   // Bonsái de hoy: se llena con lo que toca hoy (hábitos diarios y semanales aún sin cumplir esta semana).
   const due = habits.filter((h) => {
-    if (h.freq.kind === 'daily' || markOn(s.marks, h.id, t)) return true;
+    if (dueOn(h, t) || markOn(s.marks, h.id, t)) return true;
+    if (h.freq.kind === 'days') return false; // hoy no toca
     return weekCount(s.marks, h, t) < weeklyTarget(h);
   });
   const doneMarks = due.map((h) => ({ h, m: markOn(s.marks, h.id, t) })).filter((x) => x.m);
@@ -62,12 +68,31 @@ export default function Hoy() {
     const nowDone = toggleMark(h.id);
     if (!nowDone) return;
     tick();
+    // Hito del contador: una vez por hito (se guarda y se sincroniza)
+    const n = totalMarks(s.marks, h) + 1;
+    let celebra = false;
+    if (HITOS.includes(n) && (s.hitos?.[h.id] ?? 0) < n) {
+      celebra = !reduce;
+      set((p) => ({ ...p, hitos: { ...(p.hitos ?? {}), [h.id]: n } }));
+      if (!reduce) {
+        const first = s.marks.filter((m) => m.habitId === h.id).map((m) => m.date).sort()[0];
+        setHito({ name: h.name, n, color: h.color, since: first ? fecha(first) : undefined });
+      }
+    }
+    // Día completo: lo último que faltaba de hoy (una vez al día)
+    if (due.length >= 2 && due.some((x) => x.id === h.id) && dueDone + 1 === due.length && !reduce) {
+      let last = ''; try { last = localStorage.getItem('tesela:completo') ?? ''; } catch { /* sin almacenamiento */ }
+      if (last !== t) {
+        try { localStorage.setItem('tesela:completo', t); } catch { /* */ }
+        if (celebra) burstAfter.current = true; else setBurst((x) => x + 1); // tras el hito, para que se vea
+      }
+    }
     if (metaOf(s, h)) setAsk(h.id); // va hacia una meta: «¿Qué hiciste?» en la propia fila
     else if (h.unit) setSheet(h);
     if (pause >= 2) nav.toast(`Volviste tras ${pause} días sin marcar. ${h.name}, hecho.`);
     else if (!h.unit || metaOf(s, h)) {
       const wk = weekCount(s.marks, h, t) + 1;
-      nav.toast(h.freq.kind === 'weekly' ? `${h.name}: ${Math.min(wk, h.freq.times)} de ${h.freq.times} esta semana. Hecho.` : `${h.name}. Hecho.`);
+      nav.toast(h.freq.kind === 'weekly' ? `${h.name}: ${Math.min(wk, h.freq.times)} de ${h.freq.times} esta semana. Hecho.` : h.freq.kind === 'days' && !dueOn(h, t) ? `${h.name}: hoy no tocaba. Hecho.` : `${h.name}. Hecho.`);
     }
   };
 
@@ -77,7 +102,7 @@ export default function Hoy() {
       if (in_.length) return `${in_.join(' y ')} ${in_.length > 1 ? 'ya han ido' : 'ya ha ido'} hoy`;
       return `Con ${h.shared.members.map((m) => m.name).join(' y ')}`;
     }
-    if (h.freq.kind === 'weekly') return `${freqLabel(h)} · ${weekCount(s.marks, h, t)} de ${h.freq.times}`;
+    if (h.freq.kind !== 'daily') return `${freqLabel(h)} · ${weekCount(s.marks, h, t)} de ${weeklyTarget(h)}`;
     return `${freqLabel(h)} · ${totalMarks(s.marks, h)} en total`;
   };
 
@@ -139,6 +164,7 @@ export default function Hoy() {
           <View style={{ alignItems: 'center', marginTop: -4, marginBottom: 18 }}>
             <Glows colors={glowColors} all={allColors} gold={!!prio?.done} progress={due.length ? dueDone / due.length : 0} reduce={reduce} />
             <Bonsai fill={fill} width={height < 620 ? 92 : height < 720 ? 124 : 156} reduce={reduce} gold={prio?.done ? 1 : 0} />
+            {burst ? <DiaCompleto key={burst} colors={glowColors} size={height < 620 ? 92 : height < 720 ? 124 : 156} /> : null}
             <Enter key={`${dueDone}/${due.length}`} dy={6} duration={260} scale={0.96} style={{ marginTop: 8 }}>
             {due.length === 0 || dueDone === due.length ? (
               <T v="sec" style={{ marginTop: 6 }}>{due.length === 0 ? 'Nada pendiente hoy.' : 'Todo lo de hoy, hecho.'}</T>
@@ -182,13 +208,15 @@ export default function Hoy() {
           <View style={{ gap: 8 }}>
             {habits.map((h, i) => {
               const done = !!markOn(s.marks, h.id, t);
-              const weekDone = h.freq.kind === 'weekly' && !done && weekCount(s.marks, h, t) >= weeklyTarget(h);
+              const offDay = h.freq.kind === 'days' && !done && !dueOn(h, t);
+              const weekDone = offDay || (h.freq.kind === 'weekly' && !done && weekCount(s.marks, h, t) >= weeklyTarget(h));
               const m = metaOf(s, h);
               // con meta, el texto se acorta para que quepa «hacia …»
-              const sub = weekDone ? (m ? 'Semana cumplida' : 'Cumplido esta semana') : m && !h.shared ? (h.freq.kind === 'weekly' ? `${weekCount(s.marks, h, t)} de ${h.freq.times} esta semana` : 'Cada día') : meta(h);
+              const sub = offDay ? `Hoy no toca · ${freqLabel(h)}` : weekDone ? (m ? 'Semana cumplida' : 'Cumplido esta semana') : m && !h.shared ? (h.freq.kind === 'weekly' ? `${weekCount(s.marks, h, t)} de ${h.freq.times} esta semana` : 'Cada día') : meta(h);
+              const wk = h.freq.kind !== 'daily' ? weekCount(s.marks, h, t) : 0;
               return (
                 <React.Fragment key={h.id}>
-                  <HabitRow h={h} i={i} done={done} weekDone={weekDone} sub={sub} metaId={m?.id} metaName={m?.name} onToggle={toggleStable} onOpen={openStable} onMeta={metaStable} />
+                  <HabitRow h={h} i={i} done={done} weekDone={weekDone} wk={wk} sub={sub} metaId={m?.id} metaName={m?.name} onToggle={toggleStable} onOpen={openStable} onMeta={metaStable} />
                   {ask === h.id && done ? <QueHiciste habit={h} onClose={closeAsk} /> : null}
                 </React.Fragment>
               );
@@ -200,6 +228,7 @@ export default function Hoy() {
       </ScrollView>
       {nudge ? <BottomNudge key={nudge.kind} {...nudge} /> : null}
       <MarkSheet habit={sheet} onClose={() => setSheet(null)} />
+      {hito ? <Hito {...hito} onDone={() => { setHito(null); if (burstAfter.current) { burstAfter.current = false; setTimeout(() => setBurst((x) => x + 1), 250); } }} /> : null}
     </View>
   );
 }
@@ -299,8 +328,8 @@ function EmptyHero({ name, onCreate }: { name: string; onCreate: (k: 'habit' | '
 }
 
 // Fila de hábito: solo se vuelve a pintar si cambia el hábito, si se marca o si cambia su texto.
-const HabitRow = memo(function HabitRow({ h, i, done, weekDone, sub, metaId, metaName, onToggle, onOpen, onMeta }: {
-  h: Habit; i: number; done: boolean; weekDone: boolean; sub: string; metaId?: string; metaName?: string;
+const HabitRow = memo(function HabitRow({ h, i, done, weekDone, wk, sub, metaId, metaName, onToggle, onOpen, onMeta }: {
+  h: Habit; i: number; done: boolean; weekDone: boolean; wk: number; sub: string; metaId?: string; metaName?: string;
   onToggle: (h: Habit) => void; onOpen: (id: string) => void; onMeta: (id: string) => void;
 }) {
   return (
@@ -311,7 +340,7 @@ const HabitRow = memo(function HabitRow({ h, i, done, weekDone, sub, metaId, met
         <Pressable style={{ flex: 1, minWidth: 0, paddingVertical: 2 }} onPress={() => onOpen(h.id)} accessibilityRole="button" accessibilityLabel={`Ver ${h.name}`}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
             <T v="name" numberOfLines={1} style={{ flexShrink: 1 }}>{h.name}</T>
-            {h.freq.kind === 'daily' ? <Llama lit={done} /> : null}
+            {h.freq.kind === 'daily' ? <Llama lit={done} /> : <Piezas n={weeklyTarget(h)} filled={wk} color={h.color} />}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
             <T v="small" numberOfLines={1} style={{ flexShrink: 1 }}>{sub}{metaName ? ' · hacia' : ''}</T>

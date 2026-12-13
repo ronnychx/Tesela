@@ -141,7 +141,7 @@ function Shell() {
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Recordatorios: el servidor sabe qué avisar y qué ya está hecho
-  useEffect(() => { if (ready) syncReminders(s); }, [ready, s.habits, s.marks]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ready) syncReminders(s); }, [ready, s.habits, s.marks, s.metas, s.settings.avisos]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Al abrir (pasada la apertura y la bienvenida), si una meta ha llegado a su fecha, se pregunta «¿la conseguiste?».
   useEffect(() => {

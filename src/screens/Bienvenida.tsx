@@ -62,9 +62,9 @@ const SUGGEST: Record<string, Sug[]> = {
     { name: 'Diario', color: 'arena', freq: { kind: 'daily' } },
   ],
 };
-const freqText = (f: Frequency) => (f.kind === 'daily' ? 'Cada día' : `${f.times} ${f.times === 1 ? 'vez' : 'veces'} por semana`);
+const freqText = (f: Frequency) => (f.kind === 'daily' ? 'Cada día' : f.kind === 'days' ? `${f.days.length} días por semana` : `${f.times} ${f.times === 1 ? 'vez' : 'veces'} por semana`);
 const FREQ_STEPS = [1, 2, 3, 4, 5, 7]; // al tocar la frecuencia se pasa a la siguiente (7 = cada día)
-const toTimes = (f: Frequency) => (f.kind === 'daily' ? 7 : f.times);
+const toTimes = (f: Frequency) => (f.kind === 'daily' ? 7 : f.kind === 'days' ? f.days.length : f.times);
 const fromTimes = (n: number): Frequency => (n >= 7 ? { kind: 'daily' } : { kind: 'weekly', times: n });
 
 const STEPS = 6;

@@ -1,6 +1,6 @@
 import { ColorKey } from './theme';
 
-export type Frequency = { kind: 'daily' } | { kind: 'weekly'; times: number };
+export type Frequency = { kind: 'daily' } | { kind: 'weekly'; times: number } | { kind: 'days'; days: number[] }; // days: 0 = lunes … 6 = domingo
 
 export type Member = { name: string; marks: string[] }; // otros miembros (ejemplo, sin servidor)
 
@@ -51,6 +51,7 @@ export type Priority = { date: string; text: string; done: boolean };
 export type Settings = {
   weekStart: 'lun' | 'dom';
   reduceMotion: boolean;
+  avisos?: boolean; // avisos de recap listo y de fechas de metas (por defecto, sí)
   recapHidden?: string[]; // hábitos y objetivos que no salen en el recap ni en la imagen para stories
 };
 
@@ -75,6 +76,7 @@ export type State = {
   gender?: 'm' | 'f' | 'n'; // para el saludo: «Bienvenido», «Bienvenida» u «Hola de nuevo»
   onboardedAt?: string; // día en que terminó la bienvenida (AAAA-MM-DD)
   installedAt?: string; // día en que se abrió por primera vez como app instalada (en cualquier dispositivo)
+  hitos?: Record<string, number>; // último hito del contador ya celebrado, por hábito
   firstWeekSeen?: boolean; // ya vio (o cerró) la tarjeta de su primera semana
   installNudge?: { closed: number; at?: string }; // veces que cerró el aviso de instalar, y cuándo
 };

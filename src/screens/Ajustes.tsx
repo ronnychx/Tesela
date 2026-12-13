@@ -113,10 +113,14 @@ export default function Ajustes() {
         </Enter>
 
         <Enter delay={200}>
-          <Group title="Próximamente">
+          <Group title="Avisos">
             <Row label="Recordatorios" hint={s.habits.some((h) => h.remind && !h.archived) ? 'La hora se pone en cada hábito, al editarlo.' : 'Ponle hora a un hábito al crearlo o editarlo.'}
               value={({ granted: 'Activados', denied: 'Bloqueados', install: 'Añade Tesela al inicio', unsupported: 'No disponible', default: 'Activar' } as const)[notifyState()]}
               onPress={() => nav.askNotify()} />
+            <Row label="Recap listo y fechas de metas" hint="El domingo, tu semana; el último día del mes, tu bonsái; y el día antes de una meta." last
+              right={<Toggle label="Recap listo y fechas de metas" value={s.settings.avisos !== false} onChange={(v) => setSettings({ avisos: v })} />} />
+          </Group>
+          <Group title="Próximamente">
             <Row label="Idioma" value="Español" disabled last />
           </Group>
         </Enter>

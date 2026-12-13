@@ -2,6 +2,18 @@
 // Al publicar una versión: sube VERSION en web.ts y añade su entrada arriba del todo.
 export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
   {
+    v: 'beta 0.13',
+    fecha: '14 dic 2026',
+    items: [
+      'Los hábitos de veces por semana llevan sus teselas: cada vez que lo haces encaja una, y con la semana cumplida se juntan.',
+      'Hitos: a las 10, 25, 50, 66, 100… veces, Tesela lo celebra. Fallar no los borra.',
+      'Cuando terminas todo lo de hoy, tu bonsái lo celebra.',
+      'Días concretos: elige qué días toca, por ejemplo lunes, miércoles y viernes.',
+      'El recap te dice si eres de mañanas, de tardes o de noches.',
+      'Nuevos avisos: tu semana y tu bonsái del mes listos, y el día antes de una meta. Se pueden quitar en Ajustes.',
+    ],
+  },
+  {
     v: 'beta 0.12',
     fecha: '13 dic 2026',
     items: [

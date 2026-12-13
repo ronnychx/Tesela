@@ -1,5 +1,5 @@
 import { Goal, GoalEntry, Habit, Mark } from './types';
-import { addDays, daysBetween, monthDays, monthKey, prevMonth, today, weekDays, weekStart } from './dates';
+import { addDays, daysBetween, monthDays, monthKey, prevMonth, today, weekday, weekDays, weekStart } from './dates';
 
 export const marksOf = (marks: Mark[], habitId: string) => marks.filter((m) => m.habitId === habitId);
 export const markOn = (marks: Mark[], habitId: string, date: string) =>
@@ -10,10 +10,26 @@ export const weekCount = (marks: Mark[], h: Habit, date: string) => {
   return marksOf(marks, h.id).filter((m) => days.has(m.date)).length;
 };
 
-export const weeklyTarget = (h: Habit) => (h.freq.kind === 'daily' ? 7 : h.freq.times);
+export const weeklyTarget = (h: Habit) => (h.freq.kind === 'daily' ? 7 : h.freq.kind === 'days' ? h.freq.days.length : h.freq.times);
+
+// ¿Toca este día? (los de «veces por semana» se miran por semana, no por día)
+export const dueOn = (h: Habit, d: string) => h.freq.kind === 'daily' || (h.freq.kind === 'days' && h.freq.days.includes(weekday(d)));
+
+export const DIAS_CORTOS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const DIAS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+export const daysLabel = (days: number[]) => {
+  const d = [...days].sort();
+  const k = d.join('');
+  if (k === '01234') return 'Entre semana';
+  if (k === '56') return 'Fines de semana';
+  if (d.length === 7) return 'Cada día';
+  const names = d.map((i) => DIAS[i]);
+  const txt = names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : names[0] ?? '';
+  return txt.charAt(0).toUpperCase() + txt.slice(1);
+};
 
 export const freqLabel = (h: Habit) =>
-  h.freq.kind === 'daily' ? 'Cada día' : `${h.freq.times} ${h.freq.times === 1 ? 'vez' : 'veces'} por semana`;
+  h.freq.kind === 'daily' ? 'Cada día' : h.freq.kind === 'days' ? daysLabel(h.freq.days) : `${h.freq.times} ${h.freq.times === 1 ? 'vez' : 'veces'} por semana`;
 
 // Días del periodo que ya han pasado (hasta hoy incluido) y desde que existe el hábito.
 const activeDays = (h: Habit, days: string[]) => {
@@ -24,6 +40,7 @@ const activeDays = (h: Habit, days: string[]) => {
 export const expected = (h: Habit, days: string[]) => {
   const act = activeDays(h, days);
   if (h.freq.kind === 'daily') return act.length;
+  if (h.freq.kind === 'days') return act.filter((d) => dueOn(h, d)).length;
   return Math.max(1, Math.round((h.freq.times * act.length) / 7));
 };
 
@@ -33,6 +50,7 @@ export const periodTarget = (h: Habit, days: string[]) => {
   const n = days.filter((d) => d >= h.createdAt).length;
   if (!n) return 0;
   if (h.freq.kind === 'daily') return n;
+  if (h.freq.kind === 'days') return Math.max(1, days.filter((d) => d >= h.createdAt && dueOn(h, d)).length);
   if (days.length <= 7) return h.freq.times; // en la semana, «2 veces por semana» son 2 aunque lo crearas a mitad
   return Math.max(1, Math.round((h.freq.times * n) / 7));
 };

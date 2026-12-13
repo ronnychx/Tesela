@@ -5,11 +5,12 @@ import { ScrollView, View } from 'react-native';
 import { Enter, Press } from '../motion';
 import { useStore } from '../store';
 import { Llama } from '../Fuego';
+import { Piezas } from '../Piezas';
 import { useNav } from '../nav';
 import { Btn, Chevron, Dot, Glow, T } from '../ui';
 import { C, F, PALETTE } from '../theme';
 import { closedMetas, fecha, habitsOf, metaOf, openMetas } from '../metas';
-import { freqLabel, markOn } from '../stats';
+import { freqLabel, markOn, weekCount, weeklyTarget } from '../stats';
 import { today } from '../dates';
 import { Habit, Meta } from '../types';
 import Bonsai from '../Bonsai';
@@ -32,7 +33,7 @@ export default function Metas() {
         <View style={[{ width: 10, height: 10, borderRadius: 5, backgroundColor: PALETTE[h.color].a }, done && ({ boxShadow: `0 0 8px ${PALETTE[h.color].a}` } as any)]} />
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
           <T v="name" numberOfLines={1} style={{ flexShrink: 1, fontWeight: '500' }}>{h.name}</T>
-          {h.freq.kind === 'daily' ? <Llama lit={done} size={13} /> : null}
+          {h.freq.kind === 'daily' ? <Llama lit={done} size={13} /> : <Piezas n={weeklyTarget(h)} filled={weekCount(s.marks, h, t)} color={h.color} size={7} />}
         </View>
         <T v="small">{done ? 'hecho hoy' : freqLabel(h).toLowerCase()}</T>
         <Chevron />
@@ -95,7 +96,7 @@ export default function Metas() {
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <T v="name" numberOfLines={1} style={{ flexShrink: 1 }}>{h.name}</T>
-                  {h.freq.kind === 'daily' ? <Llama lit={!!s.marks.find((k) => k.habitId === h.id && k.date === today())} size={13} /> : null}
+                  {h.freq.kind === 'daily' ? <Llama lit={!!s.marks.find((k) => k.habitId === h.id && k.date === today())} size={13} /> : <Piezas n={weeklyTarget(h)} filled={weekCount(s.marks, h, t)} color={h.color} size={7} />}
                 </View>
                 <T v="small">{freqLabel(h)} · sin meta</T>
               </View>
