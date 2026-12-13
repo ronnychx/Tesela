@@ -2,6 +2,15 @@
 // Al publicar una versión: sube VERSION en web.ts y añade su entrada arriba del todo.
 export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
   {
+    v: 'beta 0.12',
+    fecha: '13 dic 2026',
+    items: [
+      'Los hábitos de cada día llevan su llama: apagada hasta que lo haces, y se enciende al marcarlo.',
+      'Al crear un hábito, el + de «veces por semana» llega hasta «Cada día».',
+      'Elegir «Cada día» lo pone todo en rojo, y al crearlo sale fuego.',
+    ],
+  },
+  {
     v: 'beta 0.11',
     fecha: '12 dic 2026',
     items: [
