@@ -35,7 +35,9 @@ export default function Metas() {
           <T v="name" numberOfLines={1} style={{ flexShrink: 1, fontWeight: '500' }}>{h.name}</T>
           {h.freq.kind === 'daily' ? <Llama lit={done} size={13} /> : <Piezas n={weeklyTarget(h)} filled={weekCount(s.marks, h, t)} color={h.color} size={7} />}
         </View>
-        <T v="small">{done ? 'hecho hoy' : freqLabel(h).toLowerCase()}</T>
+        <T v="small" numberOfLines={1} style={{ flexShrink: 0, maxWidth: '40%' as any, textAlign: 'right' }}>
+          {done ? 'hecho hoy' : h.freq.kind === 'daily' ? '' : h.freq.kind === 'days' ? freqLabel(h).toLowerCase() : `${weekCount(s.marks, h, t)} de ${h.freq.times}`}
+        </T>
         <Chevron />
       </Press>
     );
@@ -91,14 +93,14 @@ export default function Metas() {
         {loose.map((h) => (
           <View key={h.id} style={{ borderRadius: 16, paddingLeft: 16, paddingRight: 8, paddingVertical: 6, backgroundColor: C.tarjeta, borderWidth: 1, borderColor: C.borde, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Press onPress={() => nav.push({ name: 'habit', id: h.id })} accessibilityRole="button" accessibilityLabel={`Ver ${h.name}`} scaleTo={0.98}
-              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
+              style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
               <Dot color={h.color} />
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <T v="name" numberOfLines={1} style={{ flexShrink: 1 }}>{h.name}</T>
                   {h.freq.kind === 'daily' ? <Llama lit={!!s.marks.find((k) => k.habitId === h.id && k.date === today())} size={13} /> : <Piezas n={weeklyTarget(h)} filled={weekCount(s.marks, h, t)} color={h.color} size={7} />}
                 </View>
-                <T v="small">{freqLabel(h)} · sin meta</T>
+                <T v="small" numberOfLines={1}>{freqLabel(h)} · sin meta</T>
               </View>
             </Press>
             {(
@@ -118,11 +120,11 @@ export default function Metas() {
           {paused.map((h) => (
             <View key={h.id} style={{ borderRadius: 16, paddingLeft: 16, paddingRight: 8, paddingVertical: 6, backgroundColor: C.tarjeta, borderWidth: 1, borderColor: C.borde, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: 0.85 }}>
               <Press onPress={() => nav.push({ name: 'habit', id: h.id })} accessibilityRole="button" accessibilityLabel={`Ver ${h.name}`} scaleTo={0.98}
-                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
+                style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
                 <Dot color={h.color} />
-                <View style={{ flex: 1 }}>
-                  <T v="name">{h.name}</T>
-                  <T v="small">En pausa · sus marcas se quedan</T>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <T v="name" numberOfLines={1}>{h.name}</T>
+                  <T v="small" numberOfLines={1}>En pausa · sus marcas se quedan</T>
                 </View>
               </Press>
               <Press onPress={() => { updateHabit(h.id, { archived: false }); nav.toast(`${h.name}: seguimos.`); }} accessibilityRole="button" accessibilityLabel={`Retomar ${h.name}`} scaleTo={0.94}

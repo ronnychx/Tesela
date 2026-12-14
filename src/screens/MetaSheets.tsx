@@ -5,7 +5,7 @@ import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useStore } from '../store';
 import { useNav } from '../nav';
 import { Enter, Press } from '../motion';
-import { Btn, CheckIcon, Chip, Dot, Field, Glow, Grad, Sheet, T, Chevron } from '../ui';
+import { Btn, CheckIcon, Chip, Dot, Field, Glow, Grad, Input, Sheet, T, Chevron } from '../ui';
 import { C, COLOR_KEYS, F, PALETTE, baseOf, toneOf, BaseColor } from '../theme';
 import { addDays, today } from '../dates';
 import { fecha, fechaTexto, habitsOf, metaOf, openMetas, parseFecha } from '../metas';
@@ -116,11 +116,11 @@ export function CrearMeta({ open, editId, withHabit, onClose }: { open: boolean;
       </View>
       <View style={{ gap: 8 }}>
         <T v="small">Su color · sus hábitos llevan tonos de él</T>
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', maxWidth: 340 }}>
           {COLOR_KEYS.map((k) => (
             <Pressable key={k} onPress={() => setColor(k)} accessibilityRole="button" accessibilityLabel={PALETTE[k].name} accessibilityState={{ selected: color === k }}
-              style={{ width: 40, height: 40, borderRadius: 999, padding: 3, borderWidth: 2, borderColor: color === k ? C.hueso : 'transparent' }}>
-              <Grad color={k} w={'100%'} h={30} r={15} />
+              hitSlop={4} style={{ width: 35, height: 35, borderRadius: 999, padding: 3, borderWidth: 2, borderColor: color === k ? C.hueso : 'transparent' }}>
+              <Grad color={k} w={'100%'} h={25} r={12.5} />
             </Pressable>
           ))}
         </View>
@@ -147,9 +147,9 @@ export function CrearMeta({ open, editId, withHabit, onClose }: { open: boolean;
         {!editing && fresh.map((f, i) => (
           <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#222' }}>
             <Dot color={toneOf(color, picked.length + i)} />
-            <TextInput value={f.name} onChangeText={(v) => setFresh((x) => x.map((y, j) => (j === i ? { ...y, name: v } : y)))} placeholder="Nombre del hábito"
-              placeholderTextColor={C.apagado} accessibilityLabel="Nombre del hábito nuevo" autoFocus
-              style={{ flex: 1, minWidth: 0, height: 44, borderRadius: 12, borderWidth: 1, borderColor: '#333', backgroundColor: C.negro, color: C.hueso, fontFamily: F.texto, fontSize: 15, paddingHorizontal: 12 }} />
+            <Input value={f.name} onChangeText={(v) => setFresh((x) => x.map((y, j) => (j === i ? { ...y, name: v } : y)))} placeholder="Nombre del hábito"
+              accessibilityLabel="Nombre del hábito nuevo" autoFocus
+              style={{ flex: 1, minWidth: 0, height: 44, borderColor: '#333', paddingHorizontal: 12 }} />
             <Press onPress={() => setFresh((x) => x.map((y, j) => (j === i ? { ...y, times: y.times >= 7 ? 1 : y.times === 5 ? 7 : y.times + 1 } : y)))}
               accessibilityRole="button" accessibilityLabel="Cambiar frecuencia" scaleTo={0.94}
               style={{ height: 44, paddingHorizontal: 12, borderRadius: 22, borderWidth: 1, borderColor: '#333', justifyContent: 'center' }}>

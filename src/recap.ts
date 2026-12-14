@@ -109,9 +109,11 @@ function recap(habits: Habit[], marks: Mark[], goals: Goal[], entries: GoalEntry
 // «Eres de mañanas»: a qué hora sueles marcar en el periodo (hace falta la hora de al menos 6 marcas
 // y que casi todas caigan en la misma franja).
 export function horaLine(marks: Mark[], habitIds: Set<string>, inPeriod: (d: string) => boolean): string | null {
-  const hs = marks.filter((m) => m.at && habitIds.has(m.habitId) && inPeriod(m.date)).map((m) => {
-    const d = new Date(m.at!); return d.getHours() + d.getMinutes() / 60;
-  }).filter((h) => Number.isFinite(h));
+  const localDay = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const hs = marks.filter((m) => m.at && habitIds.has(m.habitId) && inPeriod(m.date))
+    .map((m) => ({ m, d: new Date(m.at!) }))
+    .filter(({ m, d }) => Number.isFinite(d.getTime()) && localDay(d) === m.date) // solo lo marcado el mismo día (no lo apuntado después)
+    .map(({ d }) => d.getHours() + d.getMinutes() / 60);
   if (hs.length < 6) return null;
   const band = (h: number) => (h < 5 ? 2 : h < 13 ? 0 : h < 20 ? 1 : 2); // mañana · tarde · noche (de madrugada cuenta como noche)
   const counts = [0, 0, 0];

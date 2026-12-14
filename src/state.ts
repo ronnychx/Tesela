@@ -73,6 +73,10 @@ export const mergeStates = (a: State, b: State): State => {
   const goals = union(a.goals, b.goals, (g) => g.id).filter((g) => !del.has(g.id));
   const metas = union(a.metas ?? [], b.metas ?? [], (m) => m.id).filter((m) => !del.has(m.id));
   const hIds = new Set(habits.map((h) => h.id));
+  // Desmarcados: gana la fecha más reciente; se olvidan a los 90 días
+  const cut = new Date(Date.now() - 90 * 86400000).toISOString();
+  const un: Record<string, string> = {};
+  for (const src of [a.unmarked ?? {}, b.unmarked ?? {}]) for (const [k, v] of Object.entries(src)) if (v > cut && (!un[k] || v > un[k])) un[k] = v;
   const gIds = new Set(goals.map((g) => g.id));
   return {
     ...b,
@@ -88,7 +92,9 @@ export const mergeStates = (a: State, b: State): State => {
     habits,
     metas,
     goals,
-    marks: union(a.marks, b.marks, (m) => `${m.habitId}|${m.date}`).filter((m) => hIds.has(m.habitId)),
+    unmarked: un,
+    marks: union(a.marks, b.marks, (m) => `${m.habitId}|${m.date}`).filter((m) => hIds.has(m.habitId))
+      .filter((m) => { const u = un[`${m.habitId}|${m.date}`]; return !u || (!!m.at && m.at > u); }), // una marca quitada después no vuelve
     entries: union(withEntryIds(a.entries), withEntryIds(b.entries), (e) => e.id!).filter((e) => gIds.has(e.goalId)),
     priorities: union(a.priorities, b.priorities, (p) => p.date),
     deleted: [...del],

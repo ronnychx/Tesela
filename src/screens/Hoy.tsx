@@ -90,7 +90,7 @@ export default function Hoy() {
     if (metaOf(s, h)) setAsk(h.id); // va hacia una meta: «¿Qué hiciste?» en la propia fila
     else if (h.unit) setSheet(h);
     if (pause >= 2) nav.toast(`Volviste tras ${pause} días sin marcar. ${h.name}, hecho.`);
-    else if (!h.unit || metaOf(s, h)) {
+    else if (!h.unit && !metaOf(s, h)) { // con meta, la propia línea de «¿Qué hiciste?» ya confirma (un aviso la taparía)
       const wk = weekCount(s.marks, h, t) + 1;
       nav.toast(h.freq.kind === 'weekly' ? `${h.name}: ${Math.min(wk, h.freq.times)} de ${h.freq.times} esta semana. Hecho.` : h.freq.kind === 'days' && !dueOn(h, t) ? `${h.name}: hoy no tocaba. Hecho.` : `${h.name}. Hecho.`);
     }
@@ -212,7 +212,7 @@ export default function Hoy() {
               const weekDone = offDay || (h.freq.kind === 'weekly' && !done && weekCount(s.marks, h, t) >= weeklyTarget(h));
               const m = metaOf(s, h);
               // con meta, el texto se acorta para que quepa «hacia …»
-              const sub = offDay ? `Hoy no toca · ${freqLabel(h)}` : weekDone ? (m ? 'Semana cumplida' : 'Cumplido esta semana') : m && !h.shared ? (h.freq.kind === 'weekly' ? `${weekCount(s.marks, h, t)} de ${h.freq.times} esta semana` : 'Cada día') : meta(h);
+              const sub = offDay ? `Hoy no toca · ${freqLabel(h)}` : weekDone ? (m ? 'Semana cumplida' : 'Cumplido esta semana') : m && !h.shared ? (h.freq.kind === 'daily' ? '' : `${weekCount(s.marks, h, t)} de ${weeklyTarget(h)}`) : meta(h); // con meta, corto: la llama o las teselas ya dicen la frecuencia
               const wk = h.freq.kind !== 'daily' ? weekCount(s.marks, h, t) : 0;
               return (
                 <React.Fragment key={h.id}>
@@ -343,9 +343,9 @@ const HabitRow = memo(function HabitRow({ h, i, done, weekDone, wk, sub, metaId,
             {h.freq.kind === 'daily' ? <Llama lit={done} /> : <Piezas n={weeklyTarget(h)} filled={wk} color={h.color} />}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
-            <T v="small" numberOfLines={1} style={{ flexShrink: 1 }}>{sub}{metaName ? ' · hacia' : ''}</T>
+            <T v="small" numberOfLines={1} style={{ flexShrink: metaName ? 0 : 1 }}>{sub}{metaName ? (sub ? ' · hacia' : 'Hacia') : ''}</T>
             {metaName && metaId ? (
-              <Pressable onPress={() => onMeta(metaId)} hitSlop={{ top: 12, bottom: 12, left: 4, right: 8 }} accessibilityRole="link" accessibilityLabel={`Ver la meta ${metaName}`} style={{ flexShrink: 0, maxWidth: 130, marginLeft: 4 }}>
+              <Pressable onPress={() => onMeta(metaId)} hitSlop={{ top: 12, bottom: 12, left: 4, right: 8 }} accessibilityRole="link" accessibilityLabel={`Ver la meta ${metaName}`} style={{ flexShrink: 1, minWidth: 0, marginLeft: 4 }}>
                 <T v="small" numberOfLines={1} style={{ color: PALETTE[h.color].a, fontWeight: '500' }}>{metaName}</T>
               </Pressable>
             ) : null}

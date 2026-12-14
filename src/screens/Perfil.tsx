@@ -87,10 +87,10 @@ export default function Perfil() {
 
       <Enter delay={70}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          {[[s.marks.length, 'marcas'], [thisMonth, 'este mes'], [s.habits.filter((h) => !h.archived).length + s.metas.filter((m) => !m.closed).length, 'en marcha']].map(([n, l]) => (
-            <Card key={String(l)} style={{ flex: 1 }}>
+          {[[s.marks.length, 'marcas'], [thisMonth, 'este mes'], [s.habits.filter((h) => !h.archived).length + s.metas.filter((m) => !m.closed).length, 'activos']].map(([n, l]) => (
+            <Card key={String(l)} style={{ flex: 1, minWidth: 0, paddingHorizontal: 12 }}>
               <CountUp value={Number(n)} style={{ fontFamily: F.display, fontWeight: '800', fontSize: 26, color: C.hueso }} />
-              <T v="small">{l}</T>
+              <T v="small" numberOfLines={1} adjustsFontSizeToFit>{l}</T>
             </Card>
           ))}
         </View>

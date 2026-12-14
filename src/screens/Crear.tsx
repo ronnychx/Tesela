@@ -97,11 +97,11 @@ export default function Crear({ open, editId, onClose }: { open: boolean; editId
       {metaId ? null : (
         <View style={{ gap: 8 }}>
           <T v="small">Color</T>
-          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', maxWidth: 340 }}>
             {COLOR_KEYS.map((k) => (
               <Pressable key={k} onPress={() => setColor(k)} accessibilityRole="button" accessibilityLabel={PALETTE[k].name} accessibilityState={{ selected: baseOf(color) === k }}
-                style={{ width: 40, height: 40, borderRadius: 999, padding: 3, borderWidth: 2, borderColor: baseOf(color) === k ? C.hueso : 'transparent' }}>
-                <Grad color={k} w={'100%'} h={30} r={15} />
+                hitSlop={4} style={{ width: 35, height: 35, borderRadius: 999, padding: 3, borderWidth: 2, borderColor: baseOf(color) === k ? C.hueso : 'transparent' }}>
+                <Grad color={k} w={'100%'} h={25} r={12.5} />
               </Pressable>
             ))}
           </View>

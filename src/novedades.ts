@@ -11,6 +11,7 @@ export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
       'Días concretos: elige qué días toca, por ejemplo lunes, miércoles y viernes.',
       'El recap te dice si eres de mañanas, de tardes o de noches.',
       'Nuevos avisos: tu semana y tu bonsái del mes listos, y el día antes de una meta. Se pueden quitar en Ajustes.',
+      'Arreglos: el borde de los campos ya no se corta al escribir, el iPhone no hace zoom en ningún campo, los nombres largos se leen mejor, y si se queda abierta a medianoche pasa sola al día nuevo.',
     ],
   },
   {

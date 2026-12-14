@@ -43,6 +43,7 @@ ${splash}
       #root{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box}
       input,textarea{outline:none}
       :focus-visible{outline:2px solid #f4f2ec;outline-offset:2px}
+      input:focus-visible,textarea:focus-visible{outline:none}
       #boot{position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:#0a0a0a;display:flex;align-items:center;justify-content:center;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box;transition:opacity .45s ease}
       #boot.out{opacity:0}
       #boot.out img{transform:scale(1.06);transition:transform .45s ease}

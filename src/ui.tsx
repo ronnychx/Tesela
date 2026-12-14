@@ -195,10 +195,19 @@ export function Btn({ title, onPress, kind = 'primary', style, disabled, small, 
   );
 }
 
+// Campo de texto. Al escribir, su borde se ilumina por dentro (un anillo por fuera quedaba cortado por los márgenes).
+export function Input(p: React.ComponentProps<typeof TextInput>) {
+  const [focus, setFocus] = useState(false);
+  return (
+    <TextInput placeholderTextColor={C.apagado} {...p}
+      onFocus={(e) => { setFocus(true); p.onFocus?.(e); }} onBlur={(e) => { setFocus(false); p.onBlur?.(e); }}
+      style={[s.input, p.style, focus && { borderColor: C.hueso }]} />
+  );
+}
 export const Field = (p: React.ComponentProps<typeof TextInput> & { label: string }) => (
   <View style={{ gap: 6 }}>
     <T v="small">{p.label}</T>
-    <TextInput placeholderTextColor={C.apagado} accessibilityLabel={p.label} {...p} style={[s.input, p.style]} />
+    <Input accessibilityLabel={p.label} {...p} />
   </View>
 );
 

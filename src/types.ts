@@ -69,6 +69,7 @@ export type State = {
   onboarded: boolean;
   focus?: string; // qué persigue (bienvenida)
   obstacle?: string; // su mayor obstáculo (bienvenida)
+  unmarked?: Record<string, string>; // «hábito|fecha» → cuándo se desmarcó (para que una marca quitada no vuelva al sincronizar)
   deleted?: string[]; // ids de hábitos y objetivos borrados (para que no reaparezcan al sincronizar)
   seenVersion?: string; // última versión cuyas novedades ha visto
   avatar?: string; // foto de perfil (imagen pequeña en data URL)

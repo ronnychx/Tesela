@@ -185,6 +185,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => { doc.removeEventListener('visibilitychange', onHide); (globalThis as any).removeEventListener?.('pagehide', now); };
   }, []);
 
+  // Cambio de día con la app abierta (o al volver a ella al día siguiente): todo se vuelve a pintar con la fecha nueva.
+  const [day, setDay] = useState(today());
+  useEffect(() => {
+    const check = () => setDay((d) => (d === today() ? d : today()));
+    const id = setInterval(check, 30000);
+    const doc = (globalThis as any).document;
+    const vis = () => { if (doc?.visibilityState === 'visible') check(); };
+    doc?.addEventListener?.('visibilitychange', vis);
+    return () => { clearInterval(id); doc?.removeEventListener?.('visibilitychange', vis); };
+  }, []);
+
   // Cuenta y sincronización: arranca cuando ya se han leído los datos del dispositivo.
   useEffect(() => {
     if (!ready) return;
@@ -200,12 +211,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       s, ready, set,
       toggleMark: (habitId, date = today()) => {
         const exists = s.marks.some((m) => m.habitId === habitId && m.date === date);
-        set((p) => ({
-          ...p,
-          marks: exists
-            ? p.marks.filter((m) => !(m.habitId === habitId && m.date === date))
-            : [...p.marks, { habitId, date, ...(date === today() ? { at: new Date().toISOString() } : {}) }],
-        }));
+        const key = `${habitId}|${date}`;
+        set((p) => {
+          const un = { ...(p.unmarked ?? {}) };
+          if (exists) un[key] = new Date().toISOString(); else delete un[key];
+          return {
+            ...p,
+            unmarked: un,
+            marks: exists
+              ? p.marks.filter((m) => !(m.habitId === habitId && m.date === date))
+              : [...p.marks, { habitId, date, at: new Date().toISOString() }],
+          };
+        });
         return !exists;
       },
       saveMark: (habitId, date, value, note, unit) =>
@@ -213,7 +230,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ...p,
           marks: [
             ...p.marks.filter((m) => !(m.habitId === habitId && m.date === date)),
-            { habitId, date, value, ...(unit ? { unit } : {}), note, at: p.marks.find((m) => m.habitId === habitId && m.date === date)?.at ?? (date === today() ? new Date().toISOString() : undefined) },
+            { habitId, date, value, ...(unit ? { unit } : {}), note, at: p.marks.find((m) => m.habitId === habitId && m.date === date)?.at ?? new Date().toISOString() },
           ],
         })),
       setPriority: (text) =>
@@ -261,7 +278,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setSettings: (patch) => set((p) => ({ ...p, settings: { ...p.settings, ...patch } })),
       replaceAll: (st) => setS(st),
     };
-  }, [s, ready]);
+  }, [s, ready, day]);
 
   return <StoreCtx.Provider value={api}>{children}</StoreCtx.Provider>;
 }

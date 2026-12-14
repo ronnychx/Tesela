@@ -25,6 +25,14 @@ export default function QueHiciste({ habit, onClose }: { habit: Habit; onClose: 
   const recent = lastNotes(s.marks.filter((m) => m.date !== t), habit.id, 3);
   const last = s.marks.filter((m) => m.habitId === habit.id && m.date < t && (m.note || m.value != null)).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
 
+  // Que se vea entera: si queda bajo la barra de abajo, se desliza hasta ella
+  const box = useRef<any>(null);
+  useEffect(() => {
+    const el = box.current as any;
+    if (!el?.getBoundingClientRect) return;
+    const r = el.getBoundingClientRect();
+    if (r.bottom > (globalThis as any).innerHeight - 110) setTimeout(() => el.scrollIntoView?.({ block: 'center', behavior: 'smooth' }), 120);
+  }, []);
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
     if (!focus && !text) timer.current = setTimeout(onClose, WAIT);
@@ -42,12 +50,12 @@ export default function QueHiciste({ habit, onClose }: { habit: Habit; onClose: 
 
   return (
     <Enter dy={-8} duration={260}>
-      <View style={{ marginTop: -2, borderRadius: 16, padding: 10, gap: 8, backgroundColor: 'rgba(20,20,20,0.92)', borderWidth: 1, borderColor: c.a + '40' }}>
+      <View ref={box} style={{ marginTop: -2, borderRadius: 16, padding: 10, gap: 8, backgroundColor: 'rgba(20,20,20,0.92)', borderWidth: 1, borderColor: c.a + '40' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <TextInput value={text} onChangeText={setText} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
             placeholder="¿Qué hiciste? (opcional)" placeholderTextColor={C.texto2} accessibilityLabel={`Qué hiciste en ${habit.name}`}
             returnKeyType="done" onSubmitEditing={() => save(text)}
-            style={{ flex: 1, minWidth: 0, height: 44, borderRadius: 12, paddingHorizontal: 12, backgroundColor: C.negro, borderWidth: 1, borderColor: focus ? c.a : '#2a2a2a', color: C.hueso, fontFamily: F.texto, fontSize: 15 }} />
+            style={{ flex: 1, minWidth: 0, height: 44, borderRadius: 12, paddingHorizontal: 12, backgroundColor: C.negro, borderWidth: 1, borderColor: focus ? c.a : '#2a2a2a', color: C.hueso, fontFamily: F.texto, fontSize: 16 }} />
           {text.trim() ? (
             <Press onPress={() => save(text)} accessibilityRole="button" accessibilityLabel="Apuntar" scaleTo={0.94}
               style={{ height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: C.hueso, justifyContent: 'center' }}>
