@@ -14,7 +14,7 @@ import QueHiciste from './QueHiciste';
 import { Llama } from '../Fuego';
 import { Piezas } from '../Piezas';
 import { DiaCompleto, HITOS, Hito } from '../Hito';
-import { Enter, ND, Press, anim, tick, useMotion } from '../motion';
+import { Enter, ND, Press, WEB_ANIM, anim, tick, useMotion } from '../motion';
 import PriorityCard from './Prioridad';
 import { PALETTE } from '../theme';
 import Bonsai from '../Bonsai';
@@ -274,14 +274,24 @@ function EmptyHero({ name, onCreate }: { name: string; onCreate: (k: 'habit' | '
   const { reduce } = useMotion();
   const pulse = useRef(new Animated.Value(0)).current;
   const spin = useRef(new Animated.Value(0)).current;
+  const r0 = useRef<any>(null), r1 = useRef<any>(null), rs = useRef<any>(null);
   useEffect(() => {
     if (reduce) return;
+    if (WEB_ANIM) { // en la web, el navegador: sin JavaScript en cada fotograma
+      const o = { duration: 1900, iterations: Infinity, easing: 'cubic-bezier(0.5, 1, 0.89, 1)' };
+      const list = [
+        anim(r0.current, [{ opacity: 0.55, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.9)' }], o),
+        anim(r1.current, [{ opacity: 0.3, transform: 'scale(1.25)' }, { opacity: 0, transform: 'scale(2.15)' }], o),
+        anim(rs.current, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 7000, iterations: Infinity, easing: 'linear' }),
+      ];
+      return () => list.forEach((x) => x?.cancel());
+    }
     const a = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 1900, easing: Easing.out(Easing.quad), useNativeDriver: ND }));
     const b = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 7000, easing: Easing.linear, useNativeDriver: ND }));
     a.start(); b.start();
     return () => { a.stop(); b.stop(); };
   }, [reduce]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ring = (delay: number) => ({
+  const ring = (delay: number) => (WEB_ANIM ? { opacity: 0 } : {
     opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55 - delay, 0] }),
     transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1 + delay, 1.9 + delay] }) }],
   });
@@ -297,9 +307,9 @@ function EmptyHero({ name, onCreate }: { name: string; onCreate: (k: 'habit' | '
       </Enter>
       <Enter delay={220} dy={16} style={{ alignItems: 'center', marginTop: short ? 16 : 36, transform: short ? [{ scale: 0.86 }] : undefined }}>
         <View style={{ width: 128, height: 128, alignItems: 'center', justifyContent: 'center' }}>
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: 96, height: 96, borderRadius: 96, borderWidth: 2, borderColor: PALETTE.ambar.a }, ring(0)]} />
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: 96, height: 96, borderRadius: 96, borderWidth: 2, borderColor: PALETTE.fucsia.a }, ring(0.25)]} />
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', width: 104, height: 104, transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
+          <Animated.View ref={r0} pointerEvents="none" style={[{ position: 'absolute', width: 96, height: 96, borderRadius: 96, borderWidth: 2, borderColor: PALETTE.ambar.a }, ring(0)]} />
+          <Animated.View ref={r1} pointerEvents="none" style={[{ position: 'absolute', width: 96, height: 96, borderRadius: 96, borderWidth: 2, borderColor: PALETTE.fucsia.a }, ring(0.25)]} />
+          <Animated.View ref={rs} pointerEvents="none" style={{ position: 'absolute', width: 104, height: 104, transform: WEB_ANIM ? undefined : [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
             <Svg width={104} height={104}>
               <Defs>
                 <LinearGradient id="heroRing" x1="0" y1="0" x2="1" y2="1">

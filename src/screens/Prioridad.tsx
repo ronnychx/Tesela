@@ -4,9 +4,10 @@ import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'r
 import { useStore } from '../store';
 import { useNav } from '../nav';
 import { CheckCircle, T } from '../ui';
+import { EASE_OUT_QUAD, Tw } from '../tween';
 import { F } from '../theme';
 import { today } from '../dates';
-import { EASE_OUT, ND, Press, useMotion } from '../motion';
+import { EASE_OUT, ND, Press, WEB_ANIM, anim, useMotion, scrim } from '../motion';
 import { useVisualViewport } from '../web';
 
 // La prioridad del día tiene su propio color: oro.
@@ -257,8 +258,20 @@ function GoldBurst({ at, onDone }: { at: { x: number; y: number }; onDone: () =>
     };
   }), [W, H]);
 
+  const blurRef = useRef<any>(null), msgRef = useRef<any>(null);
   useEffect(() => {
     // Orden: el fondo se desenfoca, aparece el texto, el texto se va y por último se va el desenfoque.
+    if (WEB_ANIM) { // en la web, todo lo mueve el navegador
+      const T = 2120;
+      anim(blurRef.current, [{ opacity: 0 }, { opacity: 1, offset: 280 / T }, { opacity: 1, offset: 1640 / T }, { opacity: 0 }], { duration: T, fill: 'both', easing: 'ease-out' });
+      anim(msgRef.current, [
+        { opacity: 0, transform: 'scale(.6)' }, { opacity: 0, transform: 'scale(.6)', offset: 160 / T },
+        { opacity: 1, transform: 'scale(1.06)', offset: 420 / T }, { opacity: 1, transform: 'scale(1)', offset: 600 / T },
+        { opacity: 1, transform: 'scale(1)', offset: 1280 / T }, { opacity: 0, transform: 'scale(1.08)', offset: 1640 / T }, { opacity: 0, transform: 'scale(1.08)' },
+      ], { duration: T, fill: 'both' });
+      const id = setTimeout(onDone, T);
+      return () => clearTimeout(id);
+    }
     Animated.parallel([
       Animated.timing(v, { toValue: 1, duration: 1700, easing: Easing.out(Easing.quad), useNativeDriver: ND }),
       Animated.sequence([
@@ -274,20 +287,17 @@ function GoldBurst({ at, onDone }: { at: { x: number; y: number }; onDone: () =>
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const R = Math.max(W, H) * 1.1;
+  const tw = { v, duration: 1700, easing: EASE_OUT_QUAD };
   return (
     <Modal visible transparent animationType="none">
       <Pressable style={StyleSheet.absoluteFill} onPress={onDone} accessibilityLabel="Cerrar celebración">
         {/* Fondo desenfocado para que el texto se lea */}
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, {
-          backgroundColor: 'rgba(5,5,5,0.55)', opacity: blur,
-          ...(Platform.OS === 'web' ? { backdropFilter: 'blur(18px) saturate(120%)', WebkitBackdropFilter: 'blur(18px) saturate(120%)' } as any : {}),
+        <Animated.View ref={blurRef} pointerEvents="none" style={[StyleSheet.absoluteFill, {
+          opacity: WEB_ANIM ? 0 : blur, ...scrim(0.55, 'blur(18px) saturate(120%)'),
         }]} />
         {/* Destello */}
-        <Animated.View pointerEvents="none" style={{
-          position: 'absolute', left: at.x - R / 2, top: at.y - R / 2, width: R, height: R,
-          opacity: v.interpolate({ inputRange: [0, 0.08, 0.5, 1], outputRange: [0, 1, 0.35, 0] }),
-          transform: [{ scale: v.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0.05, 0.9, 1.1] }) }],
-        }}>
+        <Tw {...tw} spec={{ o: [[0, 0.08, 0.5, 1], [0, 1, 0.35, 0]], s: [[0, 0.4, 1], [0.05, 0.9, 1.1]] }}
+          style={{ position: 'absolute', left: at.x - R / 2, top: at.y - R / 2, width: R, height: R }}>
           <Svg width={R} height={R}>
             <Defs>
               <RadialGradient id="burstglow" cx="50%" cy="50%" r="50%">
@@ -298,31 +308,26 @@ function GoldBurst({ at, onDone }: { at: { x: number; y: number }; onDone: () =>
             </Defs>
             <Circle cx={R / 2} cy={R / 2} r={R / 2} fill="url(#burstglow)" />
           </Svg>
-        </Animated.View>
+        </Tw>
         {/* Onda */}
-        <Animated.View pointerEvents="none" style={{
-          position: 'absolute', left: at.x - 40, top: at.y - 40, width: 80, height: 80, borderRadius: 80, borderWidth: 3, borderColor: ORO.a,
-          opacity: v.interpolate({ inputRange: [0, 0.05, 0.45], outputRange: [0, 1, 0], extrapolate: 'clamp' }),
-          transform: [{ scale: v.interpolate({ inputRange: [0, 0.45], outputRange: [0.3, 7], extrapolate: 'clamp' }) }],
-        }} />
+        <Tw {...tw} spec={{ o: [[0, 0.05, 0.45], [0, 1, 0]], s: [[0, 0.45], [0.3, 7]] }}
+          style={{ position: 'absolute', left: at.x - 40, top: at.y - 40, width: 80, height: 80, borderRadius: 80, borderWidth: 3, borderColor: ORO.a }} />
         {/* Teselas */}
         {tiles.map((k, i) => {
           const d0 = k.delay;
           return (
-            <Animated.View key={i} pointerEvents="none" style={{
-              position: 'absolute', left: at.x - k.s / 2, top: at.y - k.s / 2, width: k.s, height: k.s, borderRadius: k.s * 0.22, backgroundColor: k.c,
-              opacity: v.interpolate({ inputRange: [0, d0, d0 + 0.02, 0.75, 1], outputRange: [0, 0, 1, 1, 0] }),
-              transform: [
-                { translateX: v.interpolate({ inputRange: [0, d0, 0.55, 1], outputRange: [0, 0, k.dx * 0.85, k.dx] }) },
-                { translateY: v.interpolate({ inputRange: [0, d0, 0.45, 1], outputRange: [0, 0, k.dy * 0.8, k.dy + 260] }) },
-                { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${k.rot}deg`] }) },
-                { scale: v.interpolate({ inputRange: [0, d0, d0 + 0.1, 1], outputRange: [0.2, 0.2, 1.15, 0.7] }) },
-              ],
-            }} />
+            <Tw key={i} {...tw} style={{ position: 'absolute', left: at.x - k.s / 2, top: at.y - k.s / 2, width: k.s, height: k.s, borderRadius: k.s * 0.22, backgroundColor: k.c }}
+              spec={{
+                o: [[0, d0, d0 + 0.02, 0.75, 1], [0, 0, 1, 1, 0]],
+                x: [[0, d0, 0.55, 1], [0, 0, k.dx * 0.85, k.dx]],
+                y: [[0, d0, 0.45, 1], [0, 0, k.dy * 0.8, k.dy + 260]],
+                r: [[0, 1], [0, k.rot]],
+                s: [[0, d0, d0 + 0.1, 1], [0.2, 0.2, 1.15, 0.7]],
+              }} />
           );
         })}
         {/* Mensaje */}
-        <Animated.View pointerEvents="none" style={{
+        <Animated.View ref={msgRef} pointerEvents="none" style={WEB_ANIM ? { position: 'absolute', left: 0, right: 0, top: H * 0.36, alignItems: 'center', opacity: 0 } : {
           position: 'absolute', left: 0, right: 0, top: H * 0.36, alignItems: 'center',
           opacity: msg.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 1, 0] }),
           transform: [{ scale: msg.interpolate({ inputRange: [0, 1, 2], outputRange: [0.6, 1, 1.08] }) }],

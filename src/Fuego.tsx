@@ -3,12 +3,18 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { ND, anim, useMotion } from './motion';
+import { ND, WEB_ANIM, anim, useMotion } from './motion';
+import { Tw } from './tween';
 import { T } from './ui';
 import { F } from './theme';
 
 export const FUEGO = { rojo: '#FF3B2F', brasa: '#D61F1A', naranja: '#FF7A1A', amarillo: '#FFD36B', blanco: '#FFF4D6' };
 const DUR = 1900;
+// Escala un trazado (solo números en pares x,y) a otro tamaño
+const scalePath = (d: string, kx: number, ky: number) => {
+  let i = 0;
+  return d.replace(/-?\d+(\.\d+)?/g, (n) => (i++ % 2 === 0 ? (Number(n) * kx).toFixed(1) : (Number(n) * ky).toFixed(1)));
+};
 // Lengua de fuego: punta arriba, base redonda (caja 100 × 150)
 const LLAMA = 'M50 0 C58 34 96 58 96 100 C96 128 76 150 50 150 C24 150 4 128 4 100 C4 58 42 34 50 0 Z';
 
@@ -37,19 +43,21 @@ export default function Fuego({ name, onDone }: { name: string; onDone: () => vo
   })), [W, H]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    if (WEB_ANIM) { const id = setTimeout(done, DUR); return () => clearTimeout(id); }
     Animated.timing(v, { toValue: 1, duration: DUR, easing: Easing.linear, useNativeDriver: ND }).start(({ finished }) => finished && done());
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const colors = [[FUEGO.brasa, FUEGO.rojo, FUEGO.naranja], [FUEGO.rojo, FUEGO.naranja, FUEGO.amarillo], [FUEGO.naranja, FUEGO.amarillo, FUEGO.blanco]];
   const steps = (n: number) => Array.from({ length: n }, (_, i) => i / (n - 1));
+  const tw = { v, duration: DUR, easing: 'linear' };
 
   return (
     <Modal visible transparent animationType="none">
       <Pressable style={StyleSheet.absoluteFill} onPress={done} accessibilityLabel="Saltar">
         {/* Oscurece la app para que el nombre se lea */}
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,4,3,0.72)', opacity: v.interpolate({ inputRange: [0, 0.1, 0.75, 1], outputRange: [0, 1, 1, 0] }) }]} />
+        <Tw {...tw} spec={{ o: [[0, 0.1, 0.75, 1], [0, 1, 1, 0]] }} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,4,3,0.72)' }]} />
         {/* Calor: el fondo se tiñe de rojo desde abajo */}
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: v.interpolate({ inputRange: [0, 0.12, 0.7, 1], outputRange: [0, 1, 0.9, 0] }) }]}>
+        <Tw {...tw} spec={{ o: [[0, 0.12, 0.7, 1], [0, 1, 0.9, 0]] }} style={StyleSheet.absoluteFill}>
           <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
             <Defs>
               <RadialGradient id="calor" cx="50%" cy="100%" rx="95%" ry="90%">
@@ -60,59 +68,60 @@ export default function Fuego({ name, onDone }: { name: string; onDone: () => vo
             </Defs>
             <Rect x="0" y="0" width="100" height="100" fill="url(#calor)" />
           </Svg>
-        </Animated.View>
+        </Tw>
 
         {flames.map((f, i) => {
           const d = f.delay;
           const c = colors[f.layer];
           const flick = steps(f.flick.length).map((p) => d + p * (0.86 - d));
           return (
-            <Animated.View key={i} pointerEvents="none" style={{
+            <Tw key={i} {...tw} style={{
               position: 'absolute', left: f.x, bottom: -f.h * 0.18, width: f.w, height: f.h,
               ...(Platform.OS === 'web' && f.layer === 0 ? { filter: 'blur(5px)' } as any : {}),
-              opacity: v.interpolate({ inputRange: [0, d, d + 0.08, 0.72, 1], outputRange: [0, 0, 0.95, 0.9, 0] }),
-              transform: [
-                { translateY: v.interpolate({ inputRange: [0, d, d + 0.25, 1], outputRange: [f.h, f.h, 0, -f.h * 0.25] }) },
-                { translateX: v.interpolate({ inputRange: flick, outputRange: f.flick.map((k, j) => (j % 2 ? 1 : -1) * f.sway * (k - 0.8)) }) },
-                { scaleY: v.interpolate({ inputRange: flick, outputRange: f.flick }) },
-                { scaleX: v.interpolate({ inputRange: flick, outputRange: f.flick.map((k) => 2 - k) }) },
-              ],
+            }} spec={{
+              o: [[0, d, d + 0.08, 0.72, 1], [0, 0, 0.95, 0.9, 0]],
+              y: [[0, d, d + 0.25, 1], [f.h, f.h, 0, -f.h * 0.25]],
+              x: [flick, f.flick.map((k, j) => (j % 2 ? 1 : -1) * f.sway * (k - 0.8))],
+              sy: [flick, f.flick],
+              sx: [flick, f.flick.map((k) => 2 - k)],
             }}>
-              <Svg width={f.w} height={f.h} viewBox="0 0 100 150" preserveAspectRatio="none">
-                <Defs>
-                  <LinearGradient id={`ll${i}`} x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0" stopColor={c[2]} stopOpacity={0} />
-                    <Stop offset="0.35" stopColor={c[2]} stopOpacity={0.9} />
-                    <Stop offset="0.7" stopColor={c[1]} stopOpacity={1} />
-                    <Stop offset="1" stopColor={c[0]} stopOpacity={1} />
-                  </LinearGradient>
-                </Defs>
-                <Path d={LLAMA} fill={`url(#ll${i})`} />
-              </Svg>
-            </Animated.View>
+              {Platform.OS === 'web' ? (
+                // En la web, sin SVG: degradado y silueta recortada (se monta mucho más rápido)
+                <View style={{ width: f.w, height: f.h, clipPath: `path('${scalePath(LLAMA, f.w / 100, f.h / 150)}')`,
+                  backgroundImage: `linear-gradient(to bottom, ${c[2]}00 0%, ${c[2]}e6 35%, ${c[1]} 70%, ${c[0]} 100%)` } as any} />
+              ) : (
+                <Svg width={f.w} height={f.h} viewBox="0 0 100 150" preserveAspectRatio="none">
+                  <Defs>
+                    <LinearGradient id={`ll${i}`} x1="0" y1="0" x2="0" y2="1">
+                      <Stop offset="0" stopColor={c[2]} stopOpacity={0} />
+                      <Stop offset="0.35" stopColor={c[2]} stopOpacity={0.9} />
+                      <Stop offset="0.7" stopColor={c[1]} stopOpacity={1} />
+                      <Stop offset="1" stopColor={c[0]} stopOpacity={1} />
+                    </LinearGradient>
+                  </Defs>
+                  <Path d={LLAMA} fill={`url(#ll${i})`} />
+                </Svg>
+              )}
+            </Tw>
           );
         })}
 
         {embers.map((e, i) => (
-          <Animated.View key={`e${i}`} pointerEvents="none" style={{
+          <Tw key={`e${i}`} {...tw} style={{
             position: 'absolute', left: e.x, bottom: H * 0.12, width: e.s, height: e.s, borderRadius: e.s, backgroundColor: e.c,
             shadowColor: FUEGO.naranja, shadowOpacity: 0.9, shadowRadius: 6,
-            opacity: v.interpolate({ inputRange: [0, e.delay, e.delay + 0.05, 0.85, 1], outputRange: [0, 0, 1, 0.8, 0] }),
-            transform: [
-              { translateY: v.interpolate({ inputRange: [0, e.delay, 1], outputRange: [0, 0, -e.rise] }) },
-              { translateX: v.interpolate({ inputRange: [0, e.delay, 1], outputRange: [0, 0, e.drift] }) },
-            ],
+          }} spec={{
+            o: [[0, e.delay, e.delay + 0.05, 0.85, 1], [0, 0, 1, 0.8, 0]],
+            y: [[0, e.delay, 1], [0, 0, -e.rise]],
+            x: [[0, e.delay, 1], [0, 0, e.drift]],
           }} />
         ))}
 
-        <Animated.View pointerEvents="none" style={{
-          position: 'absolute', left: 24, right: 24, top: H * 0.3, alignItems: 'center',
-          opacity: v.interpolate({ inputRange: [0, 0.18, 0.3, 0.78, 0.95], outputRange: [0, 0, 1, 1, 0] }),
-          transform: [{ scale: v.interpolate({ inputRange: [0, 0.18, 0.32, 1], outputRange: [0.7, 0.7, 1, 1.06] }) }],
-        }}>
+        <Tw {...tw} spec={{ o: [[0, 0.18, 0.3, 0.78, 0.95], [0, 0, 1, 1, 0]], s: [[0, 0.18, 0.32, 1], [0.7, 0.7, 1, 1.06]] }}
+          style={{ position: 'absolute', left: 24, right: 24, top: H * 0.3, alignItems: 'center' }}>
           <T numberOfLines={2} style={{ fontFamily: F.display, fontWeight: '800', fontSize: 52, letterSpacing: -2, lineHeight: 56, textAlign: 'center', color: FUEGO.blanco, textShadowColor: 'rgba(255,90,30,0.85)', textShadowRadius: 28 }}>{name}.</T>
           <T style={{ fontFamily: F.acento, fontStyle: 'italic', fontWeight: '300', fontSize: 24, color: FUEGO.amarillo, marginTop: 6, textShadowColor: 'rgba(255,60,30,0.7)', textShadowRadius: 16 }}>Cada día.</T>
-        </Animated.View>
+        </Tw>
       </Pressable>
     </Modal>
   );

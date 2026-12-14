@@ -4,6 +4,21 @@ import { useStore } from './store';
 
 // Movimiento: todo pasa por aquí para respetar «Reducir animaciones» (ajuste de la app o del sistema).
 export const ND = Platform.OS !== 'web'; // useNativeDriver
+
+// Fondo esmerilado (desenfoque) en las celebraciones: solo en móviles que lo mueven sin esfuerzo.
+// En los más modestos, un fondo oscuro liso: mismo efecto de foco y la animación va fluida.
+export const GLASS = (() => {
+  if (Platform.OS !== 'web') return false;
+  try {
+    const n: any = (globalThis as any).navigator ?? {};
+    const ua = String(n.userAgent ?? '');
+    if (/iPhone|iPad|Macintosh/.test(ua)) return true; // los iPhone van sobrados
+    return (n.hardwareConcurrency ?? 4) >= 8 && (n.deviceMemory ?? 8) >= 6;
+  } catch { return false; }
+})();
+export const scrim = (alpha: number, blur: string) => (GLASS
+  ? { backgroundColor: `rgba(5,5,5,${alpha})`, backdropFilter: blur, WebkitBackdropFilter: blur }
+  : { backgroundColor: `rgba(5,5,5,${Math.min(0.88, alpha + 0.25)})` }) as any;
 let osReduce = false;
 AccessibilityInfo.isReduceMotionEnabled?.().then((v) => { osReduce = !!v; }).catch(() => {});
 
