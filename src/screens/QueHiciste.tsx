@@ -10,6 +10,7 @@ import { C, F, PALETTE } from '../theme';
 import { Habit } from '../types';
 import { today } from '../dates';
 import { entryText, lastNotes, parseHice } from '../hice';
+import { minimoTexto } from '../ancla';
 
 const WAIT = 7000; // lo que espera antes de irse si no lo tocas
 
@@ -39,12 +40,13 @@ export default function QueHiciste({ habit, onClose }: { habit: Habit; onClose: 
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [focus, text]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const save = (txt: string) => {
+  const minimo = minimoTexto(habit.minimo);
+  const save = (txt: string, min = false) => {
     const v = txt.trim();
     if (!v) return onClose();
     const { value, unit } = parseHice(v, habit.unit);
-    saveMark(habit.id, t, value ?? mark?.value, v, unit);
-    nav.toast('Apuntado.');
+    saveMark(habit.id, t, value ?? mark?.value, v, unit, min);
+    nav.toast(min ? 'Lo mínimo también cuenta.' : 'Apuntado.');
     onClose();
   };
 
@@ -68,9 +70,15 @@ export default function QueHiciste({ habit, onClose }: { habit: Habit; onClose: 
             </Press>
           )}
         </View>
-        {recent.length && !text ? (
+        {(recent.length || minimo) && !text ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {recent.map((n) => (
+            {minimo ? (
+              <Press onPress={() => save(minimo, true)} accessibilityRole="button" accessibilityLabel={`Solo lo mínimo: ${minimo}`} scaleTo={0.95}
+                style={{ minHeight: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1, borderColor: c.a + '66', justifyContent: 'center' }}>
+                <T v="small" style={{ color: C.hueso }} numberOfLines={1}>Lo mínimo: {minimo}</T>
+              </Press>
+            ) : null}
+            {recent.filter((n) => n !== minimo).map((n) => (
               <Press key={n} onPress={() => save(n)} accessibilityRole="button" accessibilityLabel={`Apuntar ${n}`} scaleTo={0.95}
                 style={{ minHeight: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1, borderColor: '#333', justifyContent: 'center' }}>
                 <T v="small" style={{ color: C.hueso }} numberOfLines={1}>{n}</T>

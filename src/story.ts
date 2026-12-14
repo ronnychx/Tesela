@@ -1,7 +1,7 @@
 // Imagen para stories (1080 × 1920): la tarjeta del recap centrada dentro de la zona segura,
 // para que la barra de perfil de arriba y la caja de respuesta de abajo (Instagram, TikTok, WhatsApp) no tapen nada.
 import { Habit } from './types';
-import { C, PALETTE } from './theme';
+import { C, F, PALETTE } from './theme';
 import { GOLD_EDGE, goldLevel, loadMask } from './Bonsai';
 
 export const STORY_W = 1080, STORY_H = 1920;
@@ -107,4 +107,38 @@ export async function composeStory(
     ctx.drawImage(b, x0 + bonsai.x * s - p, y0 + bonsai.y * s - p, bonsai.w * s + p * 2, bonsai.h * s + p * 2);
   }
   return cv.toDataURL('image/png');
+}
+
+// Fondo de pantalla: el bonsái del mes solo, sobre negro, a la medida del móvil.
+// Va por debajo del centro para que no lo tape el reloj de la pantalla de bloqueo, y con el mes en pequeño.
+export async function composeWallpaper(fill: { habit: Habit; share: number }[], glow: Habit | undefined, gold: number, label: string) {
+  const sc = (globalThis as any).screen;
+  const dpr = Math.min(3, (globalThis as any).devicePixelRatio || 3);
+  let W = Math.round((sc?.width || 393) * dpr), H = Math.round((sc?.height || 852) * dpr);
+  if (W > H) [W, H] = [H, W];
+  const k = Math.min(1, 1440 / W); // tope de tamaño
+  W = Math.round(W * k); H = Math.round(H * k);
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d')!;
+  ctx.fillStyle = C.negro;
+  ctx.fillRect(0, 0, W, H);
+  const cx = W / 2, cy = H * 0.58;
+  if (glow) {
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * 0.75);
+    g.addColorStop(0, PALETTE[glow.color].a + '38');
+    g.addColorStop(1, PALETTE[glow.color].a + '00');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+  const bw = W * 0.5, bh = bw * (703 / 844);
+  const q = 1.5;
+  const { cv: b, pad } = await bonsaiCanvas(fill, bw * q, bh * q, gold);
+  const p = pad / q;
+  ctx.drawImage(b, cx - bw / 2 - p, cy - bh / 2 - p, bw + p * 2, bh + p * 2);
+  ctx.fillStyle = 'rgba(244,242,236,0.42)';
+  ctx.font = `500 ${Math.round(W * 0.032)}px ${F.texto}`;
+  ctx.textAlign = 'center';
+  ctx.fillText(label, cx, cy + bh / 2 + W * 0.09);
+  return { url: cv.toDataURL('image/png'), w: W, h: H };
 }

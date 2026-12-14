@@ -22,6 +22,7 @@ import { useSync } from '../cloud';
 import { fecha, metaOf, openMetas } from '../metas';
 import { browserKind } from '../web';
 import { recapIntent } from '../recap';
+import { HORA_MINIMO, aunque, despues } from '../ancla';
 
 export default function Hoy() {
   const { s, set, toggleMark } = useStore();
@@ -39,6 +40,7 @@ export default function Hoy() {
   const empty = habits.length === 0 && openMetas(s).length === 0;
   const { height } = useWindowDimensions();
   const { reduce } = useMotion();
+  const hour = new Date().getHours();
 
   // Bonsái de hoy: se llena con lo que toca hoy (hábitos diarios y semanales aún sin cumplir esta semana).
   const due = habits.filter((h) => {
@@ -135,6 +137,18 @@ export default function Hoy() {
   const wk = weekDays(t);
   const weekDaysDone = new Set(s.marks.filter((m) => wk.includes(m.date)).map((m) => m.date)).size;
   const firstWeek = !s.firstWeekSeen && sinceStart >= 4 && sinceStart <= 13 && wk.indexOf(t) >= 4 && weekDaysDone >= 2;
+  // Página nueva: el lunes o el día 1, un hábito en pausa (con marcas) se puede retomar de un toque
+  const [paginaOff, setPaginaOff] = useState(() => { try { return localStorage.getItem('tesela:pagina') === t; } catch { return false; } });
+  const freshStart = new Date().getDay() === 1 || t.endsWith('-01');
+  const pausado = freshStart && !paginaOff && !firstWeek ? s.habits.find((h) => h.archived && s.marks.some((m) => m.habitId === h.id)) : undefined;
+  const cerrarPagina = (retomar: boolean) => {
+    try { localStorage.setItem('tesela:pagina', t); } catch { /* sin almacenamiento */ }
+    setPaginaOff(true);
+    if (retomar && pausado) {
+      set((p) => ({ ...p, habits: p.habits.map((h) => (h.id === pausado.id ? { ...h, archived: false } : h)) }));
+      nav.toast(`${pausado.name}: seguimos.`);
+    }
+  };
   const seeFirstWeek = (open: boolean) => {
     set((p) => ({ ...p, firstWeekSeen: true }));
     if (open) { recapIntent.mode = 'week'; nav.setTab('recaps'); }
@@ -193,6 +207,23 @@ export default function Hoy() {
           </Enter>
         ) : null}
 
+        {pausado && !empty ? (
+          <Enter dy={8} style={{ marginBottom: 14 }}>
+            <View style={{ borderRadius: 18, padding: 16, paddingRight: 44, backgroundColor: C.tarjeta, borderWidth: 1, borderColor: PALETTE[pausado.color].a + '55', overflow: 'hidden' }}>
+              <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 19, letterSpacing: -0.5, color: C.hueso }}>Página nueva.</T>
+              <T v="sec" style={{ marginTop: 3 }}>¿Retomas {pausado.name}? Sus marcas siguen ahí.</T>
+              <Press onPress={() => cerrarPagina(true)} accessibilityRole="button" accessibilityLabel={`Retomar ${pausado.name}`} scaleTo={0.94}
+                style={{ alignSelf: 'flex-start', marginTop: 10, backgroundColor: C.hueso, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 }}>
+                <T style={{ fontFamily: F.texto, fontWeight: '700', fontSize: 13, color: C.negro }}>Retomar</T>
+              </Press>
+              <Pressable onPress={() => cerrarPagina(false)} accessibilityRole="button" accessibilityLabel="Ahora no" hitSlop={10}
+                style={{ position: 'absolute', top: 8, right: 8, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+                <T v="small" style={{ fontSize: 18 }}>×</T>
+              </Pressable>
+            </View>
+          </Enter>
+        ) : null}
+
         {empty ? null : (<>
         {firstDay ? (
           <Enter dy={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, marginLeft: 2 }}>
@@ -212,7 +243,10 @@ export default function Hoy() {
               const weekDone = offDay || (h.freq.kind === 'weekly' && !done && weekCount(s.marks, h, t) >= weeklyTarget(h));
               const m = metaOf(s, h);
               // con meta, el texto se acorta para que quepa «hacia …»
-              const sub = offDay ? `Hoy no toca · ${freqLabel(h)}` : weekDone ? (m ? 'Semana cumplida' : 'Cumplido esta semana') : m && !h.shared ? (h.freq.kind === 'daily' ? '' : `${weekCount(s.marks, h, t)} de ${weeklyTarget(h)}`) : meta(h); // con meta, corto: la llama o las teselas ya dicen la frecuencia
+              const base = offDay ? `Hoy no toca · ${freqLabel(h)}` : weekDone ? (m ? 'Semana cumplida' : 'Cumplido esta semana') : m && !h.shared ? (h.freq.kind === 'daily' ? '' : `${weekCount(s.marks, h, t)} de ${weeklyTarget(h)}`) : meta(h); // con meta, corto: la llama o las teselas ya dicen la frecuencia
+              // Pendiente: por la tarde, su versión mínima; si no, a qué momento del día va pegado
+              const mk = done ? markOn(s.marks, h.id, t) : undefined;
+              const sub = mk?.min ? 'Lo mínimo. Cuenta.' : !done && !weekDone && h.minimo && hour >= HORA_MINIMO ? aunque(h.minimo) : !done && !weekDone && h.ancla ? despues(h.ancla) : base;
               const wk = h.freq.kind !== 'daily' ? weekCount(s.marks, h, t) : 0;
               return (
                 <React.Fragment key={h.id}>

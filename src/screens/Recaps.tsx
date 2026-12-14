@@ -10,7 +10,7 @@ import { Enter, Press, useMotion } from '../motion';
 import Bonsai from '../Bonsai';
 import { closedMetas, fecha, metaDays } from '../metas';
 import { useNav } from '../nav';
-import { composeStory } from '../story';
+import { composeStory, composeWallpaper } from '../story';
 import { isIOS } from '../web';
 import { toPng } from 'html-to-image';
 
@@ -25,6 +25,7 @@ export default function Recaps() {
   const [mode, setMode] = useState<'month' | 'week'>(() => { const m = recapIntent.mode ?? 'month'; recapIntent.mode = null; return m; });
   const [which, setWhich] = useState<'this' | 'prev'>('this');
   const [img, setImg] = useState<string | null>(null);
+  const [fondo, setFondo] = useState<{ url: string; w: number; h: number } | 'error' | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const { width: winW } = useWindowDimensions();
@@ -90,13 +91,21 @@ export default function Recaps() {
     }
   };
 
-  const share = async () => {
-    if (!img || img === 'error') return;
+  // El bonsái del mes, solo, para ponerlo de fondo de pantalla (se ve cada vez que miras el móvil)
+  const makeFondo = async () => {
+    if (Platform.OS !== 'web') return;
+    setBusy(true);
+    try { setFondo(await composeWallpaper(rc.fill, top, goldK, `${monthName(key).charAt(0).toUpperCase()}${monthName(key).slice(1)} · Tesela`)); } catch { setFondo('error'); } finally { setBusy(false); }
+  };
+
+  const share = async (src = img, name = 'tesela.png') => {
+    if (!src || src === 'error') return;
     try {
-      const blob = await (await fetch(img)).blob();
-      const file = new File([blob], 'tesela.png', { type: 'image/png' });
+      const blob = await (await fetch(src)).blob();
+      const file = new File([blob], name, { type: 'image/png' });
       const n = navigator as any;
       if (n.canShare && n.canShare({ files: [file] })) await n.share({ files: [file], title: 'Mi Tesela' });
+      else { const el = document.createElement('a'); el.href = src; el.download = name; el.click(); } // ordenador: se descarga
     } catch { /* el usuario canceló o el navegador no deja compartir */ }
   };
 
@@ -198,6 +207,9 @@ export default function Recaps() {
         {allHabits.length > 0 && (
           <>
             <Btn title={busy ? 'Generando…' : 'Comparte tu progreso'} onPress={exportImg} disabled={busy || Platform.OS !== 'web'} />
+            {mode === 'month' ? (
+              <Btn title="Tu bonsái de fondo de pantalla" kind="secondary" onPress={makeFondo} disabled={busy || Platform.OS !== 'web'} />
+            ) : null}
             <View style={{ gap: 8, marginTop: 4 }}>
               <T v="small">Qué sale en la imagen. Toca para quitarlo o volver a ponerlo.</T>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -244,10 +256,28 @@ export default function Recaps() {
                 <Image source={{ uri: img }} style={{ width: 270, height: 480, borderRadius: 16 }} accessibilityLabel="Tu recap para stories" />
               </Enter>
               <T v="small" style={{ textAlign: 'center' }}>Mantén pulsada la imagen para guardarla, o compártela.</T>
-              <Btn title="Compartir" onPress={share} style={{ alignSelf: 'stretch' }} />
+              <Btn title="Compartir" onPress={() => share()} style={{ alignSelf: 'stretch' }} />
             </>
           ) : null}
           <Pressable onPress={() => setImg(null)} style={{ padding: 12 }} accessibilityRole="button"><T v="name" style={{ color: C.texto2 }}>Cerrar</T></Pressable>
+        </View>
+      </Modal>
+
+      <Modal visible={!!fondo} transparent animationType="fade" onRequestClose={() => setFondo(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.94)', alignItems: 'center', justifyContent: 'center', padding: 22, gap: 14 }}>
+          {fondo === 'error' ? (
+            <T v="body" style={{ textAlign: 'center' }}>No se ha podido crear el fondo. Inténtalo de nuevo.</T>
+          ) : fondo ? (
+            <>
+              <Enter dy={24} scale={0.9} duration={420}>
+                <Image source={{ uri: fondo.url }} style={{ width: 230, height: 230 * (fondo.h / fondo.w), maxHeight: 470, borderRadius: 22, borderWidth: 1, borderColor: C.borde }} resizeMode="contain" accessibilityLabel={`Tu bonsái de ${monthName(key)} como fondo de pantalla`} />
+              </Enter>
+              <T v="sec" style={{ textAlign: 'center', maxWidth: 320 }}>Guárdala y ponla de fondo en los ajustes de tu móvil. Lo verás cada vez que lo mires.</T>
+              <T v="small" style={{ textAlign: 'center' }}>Mantén pulsada la imagen para guardarla.</T>
+              <Btn title="Guardar o compartir" onPress={() => share(fondo.url, `bonsai-${key}.png`)} style={{ alignSelf: 'stretch' }} />
+            </>
+          ) : null}
+          <Pressable onPress={() => setFondo(null)} style={{ padding: 12 }} accessibilityRole="button"><T v="name" style={{ color: C.texto2 }}>Cerrar</T></Pressable>
         </View>
       </Modal>
     </View>

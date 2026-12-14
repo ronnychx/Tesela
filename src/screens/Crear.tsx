@@ -1,4 +1,5 @@
-// Crear o editar un hábito: nombre, hacia qué meta va (o su color), frecuencia, dato opcional y recordatorio.
+// Crear o editar un hábito: nombre, hacia qué meta va (o su color), frecuencia, «Después de…» y «Aunque sea…»,
+// recordatorio y dato opcional.
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useStore } from '../store';
@@ -11,6 +12,7 @@ import { parseHora } from '../remind';
 import { DIAS_CORTOS, daysLabel } from '../stats';
 import { Frequency } from '../types';
 import Fuego, { FUEGO, FireFill } from '../Fuego';
+import { anclaTexto, minimoTexto } from '../ancla';
 import { Press, useMotion } from '../motion';
 
 export default function Crear({ open, editId, onClose }: { open: boolean; editId?: string; onClose: () => void }) {
@@ -31,10 +33,12 @@ export default function Crear({ open, editId, onClose }: { open: boolean; editId
   const [hora, setHora] = useState('');
   const [err, setErr] = useState('');
   const [metaId, setMetaId] = useState<string | undefined>(undefined);
+  const [ancla, setAncla] = useState('');
+  const [minimo, setMinimo] = useState('');
 
   useEffect(() => {
     if (!open) return;
-    setName(''); setUnit(''); setErr(''); setTimes(3); setStepper(true); setPorDias(false); setDias([0, 2, 4]); setMetaId(undefined); setRemind(false); setHora('');
+    setName(''); setUnit(''); setErr(''); setTimes(3); setStepper(true); setPorDias(false); setDias([0, 2, 4]); setMetaId(undefined); setRemind(false); setHora(''); setAncla(''); setMinimo('');
     const h = editId ? s.habits.find((x) => x.id === editId) : undefined;
     if (h) {
       setName(h.name); setColor(h.color); setUnit(h.unit ?? ''); setMetaId(openMetas(s).some((m) => m.id === h.metaId) ? h.metaId : undefined);
@@ -42,6 +46,7 @@ export default function Crear({ open, editId, onClose }: { open: boolean; editId
       else if (h.freq.kind === 'days') { setPorDias(true); setDias(h.freq.days); setStepper(false); }
       else { setTimes(7); setStepper(false); }
       if (h.remind) { setRemind(true); setHora(h.remind); }
+      setAncla(h.ancla ?? ''); setMinimo(h.minimo ?? '');
       return;
     }
     const used = new Set(s.habits.map((x) => baseOf(x.color)));
@@ -61,7 +66,7 @@ export default function Crear({ open, editId, onClose }: { open: boolean; editId
     }
     if (porDias && !dias.length) return setErr('Elige al menos un día.');
     const freq: Frequency = daily ? { kind: 'daily' } : porDias ? { kind: 'days', days: [...dias].sort() } : { kind: 'weekly', times };
-    const data = { name: name.trim(), color, freq, unit: unit.trim() || undefined, remind: r };
+    const data = { name: name.trim(), color, freq, unit: unit.trim() || undefined, remind: r, ancla: anclaTexto(ancla) || undefined, minimo: minimoTexto(minimo) || undefined };
     if (editing) {
       updateHabit(editId!, data);
       const was = s.habits.find((x) => x.id === editId)?.metaId;
@@ -144,6 +149,13 @@ export default function Crear({ open, editId, onClose }: { open: boolean; editId
             </View>
           </Enter>
         )}
+      </View>
+
+      <View style={{ gap: 10 }}>
+        <T v="small" style={{ color: C.hueso }}>Para que se quede <T v="small">(opcional)</T></T>
+        <Field label="Después de…" value={ancla} onChangeText={setAncla} placeholder="cenar, el café, llegar a casa…" />
+        <Field label="En un día malo, aunque sea…" value={minimo} onChangeText={setMinimo} placeholder="2 páginas, 5 minutos…" />
+        {minimo.trim() ? <T v="small">Ese día, lo mínimo cuenta igual.</T> : null}
       </View>
 
       <View style={{ gap: 8 }}>

@@ -100,7 +100,7 @@ type Ctx = {
   ready: boolean;
   set: (fn: (s: State) => State) => void;
   toggleMark: (habitId: string, date?: string) => boolean; // devuelve si queda marcado
-  saveMark: (habitId: string, date: string, value?: number, note?: string, unit?: string) => void;
+  saveMark: (habitId: string, date: string, value?: number, note?: string, unit?: string, min?: boolean) => void; // min: hecho en su versión mínima
   setPriority: (text: string) => void;
   togglePriority: () => void;
   addHabit: (h: Omit<Habit, 'id' | 'createdAt'>) => string;
@@ -225,12 +225,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         });
         return !exists;
       },
-      saveMark: (habitId, date, value, note, unit) =>
+      saveMark: (habitId, date, value, note, unit, min) =>
         set((p) => ({
           ...p,
           marks: [
             ...p.marks.filter((m) => !(m.habitId === habitId && m.date === date)),
-            { habitId, date, value, ...(unit ? { unit } : {}), note, at: p.marks.find((m) => m.habitId === habitId && m.date === date)?.at ?? new Date().toISOString() },
+            { habitId, date, value, ...(unit ? { unit } : {}), ...(min ? { min: true } : {}), note, at: p.marks.find((m) => m.habitId === habitId && m.date === date)?.at ?? new Date().toISOString() },
           ],
         })),
       setPriority: (text) =>

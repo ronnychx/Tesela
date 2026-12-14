@@ -6,6 +6,7 @@
 import { State } from './types';
 import { addDays, daysBetween, DIAS, MESES, monthKey, prevMonth, today, weekday, weekDays, weekStart } from './dates';
 import { dueOn, markOn, weekCount, weeklyTarget } from './stats';
+import { fmtValue, markUnit } from './hice';
 
 export type Opening = { t: string; s: string; gold?: boolean; type: string; key: string };
 type Hist = { k: string; type: string; t: string; d: string };
@@ -61,6 +62,30 @@ export function pickOpening(s: State, now = new Date()): Opening {
   const mes = MESES[Number(mk.slice(5, 7)) - 1];
   const mesAnt = MESES[Number(prevMonth(mk).slice(5, 7)) - 1];
 
+  // Página nueva (lunes y día 1): un hábito en pausa o que lleva días parado, para retomarlo
+  const lastMark = (id: string) => s.marks.reduce((a, m) => (m.habitId === id && m.date > a ? m.date : a), '');
+  const parado = (wd === 0 || dom === 1)
+    ? s.habits.find((h) => h.archived && lastMark(h.id)) ?? habits.find((h) => { const l = lastMark(h.id); return !!l && daysBetween(l, t) >= 10; })
+    : undefined;
+  // Hace un mes (o un año): una frase suya de «¿Qué hiciste?» de entonces, y cómo va ahora si hay dato comparable
+  const recuerdo = (() => {
+    const pick = (from: number, to: number) => s.marks
+      .filter((m) => m.note && !m.min && m.note.length <= 70 && m.date >= addDays(t, -to) && m.date <= addDays(t, -from) && s.habits.some((h) => h.id === m.habitId))
+      .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+    const m = pick(362, 368) ?? pick(28, 32);
+    if (!m) return undefined;
+    const h = s.habits.find((x) => x.id === m.habitId)!;
+    const year = daysBetween(m.date, t) > 300;
+    let ahora = '';
+    if (m.value != null) {
+      const u = markUnit(m, h);
+      const best = s.marks.filter((x) => x.habitId === h.id && x.value != null && markUnit(x, h) === u && x.date >= addDays(t, -14) && x.date < t)
+        .reduce((a, x) => Math.max(a, x.value!), -Infinity);
+      if (best > m.value) ahora = ` Ahora, ${fmtValue(best, u)}.`;
+    }
+    return { m, h, year, ahora };
+  })();
+
   const n = prioWeek;
   const SIT: Sit[] = [
     { type: 'volviste', when: away >= 2 && away < 7, key: `volviste-${t}`, v: [['Qué bien verte.', '¿Retomamos?'], ['Has vuelto.', 'Seguimos donde lo dejaste.'], ['Tu bonsái te echaba de menos.', '¿Seguimos?']] },
@@ -78,6 +103,10 @@ export function pickOpening(s: State, now = new Date()): Opening {
     { type: 'nuevo', when: !!newHabit, key: `nuevo-${newHabit?.id}`, v: [[`Primer día con ${newHabit?.name}.`, 'Hoy empieza de verdad.']] },
     { type: 'semana1', when: weekOne, key: 'semana1', v: [['Una semana con Tesela.', 'Tu bonsái ya tiene forma.']] },
     { type: 'objfecha', when: !!metaSoon, key: `metafecha-${metaSoon?.id}-${t}`, v: [[soonN === 1 ? `Mañana es ${metaSoon?.name}.` : `Faltan ${soonN} días para ${metaSoon?.name}.`, 'Afinando.'], [`${metaSoon?.name} está a la vuelta.`, 'Llegas.']] },
+    { type: 'pagina', when: !!parado, key: `pagina-${t}`,
+      v: [['Página nueva.', parado?.archived ? `¿Retomas ${parado?.name}?` : `¿Le das otra vuelta a ${parado?.name}?`], [dom === 1 ? 'Mes nuevo, página en blanco.' : 'Semana nueva, página en blanco.', `${parado?.name} sigue aquí.`]] },
+    { type: 'recuerdo', when: !!recuerdo, key: `recuerdo-${recuerdo?.m.habitId}-${recuerdo?.m.date}`,
+      v: [[`${recuerdo?.year ? 'Hace un año' : 'Hace un mes'}, en ${recuerdo?.h.name}:`, `«${recuerdo?.m.note}».${recuerdo?.ahora ?? ''}`]] },
     { type: 'semcumplido', when: !!earlyDone, key: `semcumplido-${earlyDone?.id}-${wk}`, v: [[`${earlyDone?.name}, semana cumplida.`, `Y aún es ${DIAS[wd]}.`]] },
     { type: 'semanal', when: !!pending, key: `semanal-${pending?.id}-${t}`,
       v: left === 1 ? [[`${pending?.name}: te queda una.`, `Tienes ${daysLeftWeek} ${daysLeftWeek === 1 ? 'día' : 'días'}.`], [`Una más de ${pending?.name} y semana cumplida.`]]
@@ -126,5 +155,5 @@ export const recordOpening = (o?: Opening) => {
 // Tiempo en pantalla según lo que haya que leer: unas 4 palabras por segundo, entre 1,1 y 2,3 s.
 export const readingMs = (o: Opening) => {
   const words = `${o.t} ${o.s}`.split(/\s+/).filter(Boolean).length;
-  return Math.max(1100, Math.min(2300, 500 + words * 220));
+  return Math.max(1100, Math.min(o.type === 'recuerdo' ? 3200 : 2300, 500 + words * 220)); // una frase suya se lee con más calma
 };

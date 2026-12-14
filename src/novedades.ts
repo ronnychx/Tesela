@@ -2,6 +2,17 @@
 // Al publicar una versión: sube VERSION en web.ts y añade su entrada arriba del todo.
 export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
   {
+    v: 'beta 0.14',
+    fecha: '14 dic 2026',
+    items: [
+      '«Después de…»: pega cada hábito a un momento de tu día, como «después de cenar». Sin horas.',
+      '«En un día malo, aunque sea…»: la versión mínima de un hábito. Por la tarde te la recuerda, y cuenta igual.',
+      'Página nueva: los lunes y a principio de mes, Tesela te propone retomar lo que dejaste en pausa.',
+      'Hace un mes: de vez en cuando, al abrir, vuelve una frase tuya de «¿Qué hiciste?».',
+      'Tu bonsái del mes, de fondo de pantalla: desde Recaps.',
+    ],
+  },
+  {
     v: 'beta 0.13',
     fecha: '14 dic 2026',
     items: [

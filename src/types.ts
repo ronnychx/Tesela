@@ -15,6 +15,8 @@ export type Habit = {
   archived?: boolean;
   metaId?: string; // meta hacia la que va (una sola). Su color es un tono del de la meta
   remind?: string; // hora del recordatorio (hh:mm), solo los días que toca y si no está hecho
+  ancla?: string; // «Después de…»: el momento del día al que va pegado (sin hora): «cenar», «el café»
+  minimo?: string; // «En un día malo, aunque sea…»: la versión mínima, que cuenta igual («2 páginas»)
 };
 
 // Meta: algo que quieres conseguir. Sin números: se cierra una vez (conseguida o dejada).
@@ -30,7 +32,7 @@ export type Meta = {
 };
 
 // value/unit: el dato del día (unit solo si el hábito no tiene unidad propia: sale de «¿Qué hiciste?»)
-export type Mark = { habitId: string; date: string; value?: number; unit?: string; note?: string; at?: string }; // at: momento en que se marcó (ISO), solo si se marcó el mismo día
+export type Mark = { habitId: string; date: string; value?: number; unit?: string; note?: string; at?: string; min?: boolean }; // at: momento en que se marcó (ISO), solo si se marcó el mismo día. min: hecho en su versión mínima (cuenta igual)
 
 export type Goal = {
   id: string;
