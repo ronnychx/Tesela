@@ -86,6 +86,10 @@ export const mergeStates = (a: State, b: State): State => {
     gender: a.gender || b.gender,
     firstWeekSeen: a.firstWeekSeen || b.firstWeekSeen,
     hitos: Object.fromEntries([...new Set([...Object.keys(a.hitos ?? {}), ...Object.keys(b.hitos ?? {})])].map((k) => [k, Math.max(a.hitos?.[k] ?? 0, b.hitos?.[k] ?? 0)])),
+    palabras: Object.fromEntries([...new Set([...Object.keys(a.palabras ?? {}), ...Object.keys(b.palabras ?? {})])].map((k) => {
+      const x = a.palabras?.[k], y = b.palabras?.[k];
+      return [k, !x ? y! : !y ? x : x.at >= y.at ? x : y]; // gana la última escrita
+    })),
     installedAt: a.installedAt || b.installedAt, // instalada en algún móvil: no se vuelve a pedir
     onboardedAt: [a.onboardedAt, b.onboardedAt].filter(Boolean).sort()[0],
     demo: false,

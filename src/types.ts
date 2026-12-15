@@ -80,6 +80,11 @@ export type State = {
   onboardedAt?: string; // día en que terminó la bienvenida (AAAA-MM-DD)
   installedAt?: string; // día en que se abrió por primera vez como app instalada (en cualquier dispositivo)
   hitos?: Record<string, number>; // último hito del contador ya celebrado, por hábito
+  palabras?: Record<string, Palabra>; // «Tu palabra del año» (kakizome), por año: «2027» → palabra y su trazo
   firstWeekSeen?: boolean; // ya vio (o cerró) la tarjeta de su primera semana
   installNudge?: { closed: number; at?: string }; // veces que cerró el aviso de instalar, y cuándo
 };
+
+// Kakizome: la primera escritura del año. Una palabra y un trazo de pincel que la sella.
+// trazo: puntos x,y seguidos (0–1000) dentro de la caja de la palabra, en el orden en que se dibujaron
+export type Palabra = { w: string; at: string; trazo?: number[] };

@@ -2,6 +2,14 @@
 // Al publicar una versión: sube VERSION en web.ts y añade su entrada arriba del todo.
 export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
   {
+    v: 'beta 0.15',
+    fecha: '15 dic 2026',
+    items: [
+      'Tu palabra del año: en Japón, la primera escritura del año se hace a pincel (kakizome). Escribe una palabra para 2027 y séllala con un trazo del dedo.',
+      'Del 26 de diciembre al 7 de enero te la pide en Hoy; la tienes siempre en Perfil, y la puedes compartir.',
+    ],
+  },
+  {
     v: 'beta 0.14',
     fecha: '14 dic 2026',
     items: [

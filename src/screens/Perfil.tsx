@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useStore } from '../store';
 import { useNav } from '../nav';
@@ -10,6 +10,7 @@ import { monthKey, shortDate, today } from '../dates';
 import { isStandalone, pickAvatar, VERSION } from '../web';
 import { useSync } from '../cloud';
 import { syncText } from './Cuenta';
+import { Kakizome, PalabraArte, SHU, anioPalabra, compartePalabra } from '../Kakizome';
 
 const Gear = () => (
   <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
@@ -22,6 +23,7 @@ export default function Perfil() {
   const { s } = useStore();
   const nav = useNav();
   const [photoSheet, setPhotoSheet] = useState(false);
+  const [kakizome, setKakizome] = useState(false);
   const { set } = useStore();
   const changePhoto = async () => {
     setPhotoSheet(false);
@@ -37,6 +39,9 @@ export default function Perfil() {
   const installed = !!s.installedAt || isStandalone();
   const ready2 = installed && !!sync.userId;
   const t = today();
+  const anio = anioPalabra(t);
+  const palabra = s.palabras?.[anio];
+  const { width: winW } = useWindowDimensions();
   const thisMonth = s.marks.filter((m) => monthKey(m.date) === monthKey(t)).length;
   const first = [...s.habits.map((h) => h.createdAt), ...s.metas.map((m) => m.createdAt)].sort()[0];
   const initial = (s.name.trim()[0] ?? 'T').toUpperCase();
@@ -96,6 +101,21 @@ export default function Perfil() {
         </View>
       </Enter>
 
+      <Enter delay={80}>
+        <Press onPress={() => setKakizome(true)} accessibilityRole="button" accessibilityLabel={palabra ? `Tu palabra de ${anio}: ${palabra.w}` : `Escribir tu palabra de ${anio}`} scaleTo={0.98}
+          style={{ borderRadius: 20, backgroundColor: C.tarjeta, borderWidth: 1, borderColor: palabra ? C.borde : SHU + '55', padding: 16, overflow: 'hidden', alignItems: palabra ? 'center' : 'stretch' }}>
+          <T v="small" style={{ color: SHU, letterSpacing: 1.4, fontWeight: '700', alignSelf: 'flex-start' }}>TU PALABRA DE {anio}</T>
+          {palabra ? (
+            <View pointerEvents="none" style={{ marginTop: 4 }}><PalabraArte p={palabra} year={anio} width={Math.min(300, winW - 76)} /></View>
+          ) : (
+            <>
+              <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 19, letterSpacing: -0.5, color: C.hueso, marginTop: 2 }}>{t.slice(5, 7) === '12' ? `Se acerca ${anio}.` : 'Aún estás a tiempo.'}</T>
+              <T v="sec" style={{ marginTop: 3 }}>Una sola palabra para que te acompañe {t.slice(5, 7) === '12' ? 'el año que viene' : 'este año'}, sellada con un trazo.</T>
+            </>
+          )}
+        </Press>
+      </Enter>
+
       {!ready2 ? (
         <Enter delay={90}>
           <PrepCard installed={installed} account={!!sync.userId} onInstall={() => nav.openInstall()} onAccount={() => nav.push({ name: 'cuenta' })} />
@@ -110,6 +130,9 @@ export default function Perfil() {
       </Enter>
 
       <T v="small" style={{ textAlign: 'center', marginTop: 6 }}>Tesela · {VERSION}</T>
+      <Kakizome visible={kakizome} year={anio} actual={palabra} onClose={() => setKakizome(false)}
+        onSave={(pal) => set((p) => ({ ...p, palabras: { ...p.palabras, [anio]: pal } }))}
+        onShare={(pal) => compartePalabra(pal, anio).catch(() => nav.toast('No se ha podido compartir.'))} />
       <Sheet visible={photoSheet} onClose={() => setPhotoSheet(false)}>
         <T v="h2">Foto de perfil</T>
         <T v="sec">Se recorta cuadrada y se guarda pequeña, con tus datos.</T>

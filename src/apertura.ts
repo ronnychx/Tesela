@@ -91,6 +91,7 @@ export function pickOpening(s: State, now = new Date()): Opening {
     { type: 'volviste', when: away >= 2 && away < 7, key: `volviste-${t}`, v: [['Qué bien verte.', '¿Retomamos?'], ['Has vuelto.', 'Seguimos donde lo dejaste.'], ['Tu bonsái te echaba de menos.', '¿Seguimos?']] },
     { type: 'volviste7', when: away >= 7, key: `volviste7-${t}`, v: [['Cuánto tiempo.', '¿Retomamos?'], ['Mira quién ha vuelto.', '¿Le damos?'], ['Tu bonsái sigue aquí.', 'Esperándote.']] },
     { type: 'objetivo', when: !!metaDone, key: `meta-${metaDone?.id}`, v: [[`${metaDone?.name}, conseguida.`, 'Bien hecho.'], [`Ayer conseguiste ${metaDone?.name}.`, 'A por la siguiente.']] },
+    { type: 'anio', when: dom === 1 && t.slice(5, 7) === '01', key: `anio-${t.slice(0, 4)}`, v: [[`${t.slice(0, 4)}.`, 'Página en blanco. ¿Cuál es tu palabra?']] },
     { type: 'mes', when: dom === 1, key: `mes-${mk}`, v: [[`${cap(mes)}, bonsái nuevo.`, 'A llenarlo.'], [`Arranca ${mes}.`, 'Página en blanco.']] },
     { type: 'recapmes', when: dom >= 1 && dom <= 3 && monthCount(prevMonth(mk)) > 0, key: `recapmes-${mk}`, v: [[`${cap(mesAnt)} ya tiene recap.`, 'Échale un ojo.']] },
     { type: 'recap', when: wd === 6 && hr >= 18, key: `recap-${t}`, v: [['Semana cerrada.', 'Tu recap te espera.'], ['Domingo de recap.', 'Mira tu semana.']] },

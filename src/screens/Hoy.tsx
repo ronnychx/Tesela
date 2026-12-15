@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Image, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Circle as SvgCircle, Stop } from 'react-native-svg';
 import { useStore } from '../store';
 import { useNav } from '../nav';
@@ -23,6 +23,7 @@ import { fecha, metaOf, openMetas } from '../metas';
 import { browserKind } from '../web';
 import { recapIntent } from '../recap';
 import { HORA_MINIMO, aunque, despues } from '../ancla';
+import { Kakizome, SHU, compartePalabra, ventanaPalabra } from '../Kakizome';
 
 export default function Hoy() {
   const { s, set, toggleMark } = useStore();
@@ -139,8 +140,14 @@ export default function Hoy() {
   const firstWeek = !s.firstWeekSeen && sinceStart >= 4 && sinceStart <= 13 && wk.indexOf(t) >= 4 && weekDaysDone >= 2;
   // Página nueva: el lunes o el día 1, un hábito en pausa (con marcas) se puede retomar de un toque
   const [paginaOff, setPaginaOff] = useState(() => { try { return localStorage.getItem('tesela:pagina') === t; } catch { return false; } });
+  // Tu palabra del año (kakizome): del 26 de diciembre al 7 de enero, si aún no la ha escrito
+  const anioP = ventanaPalabra(t);
+  const [palabraOff, setPalabraOff] = useState(() => { try { return localStorage.getItem('tesela:palabra-off') === t; } catch { return false; } });
+  const [kakizome, setKakizome] = useState(false);
+  const pidePalabra = !!anioP && !s.palabras?.[anioP] && !palabraOff;
+  const cerrarPalabra = () => { try { localStorage.setItem('tesela:palabra-off', t); } catch { /* sin almacenamiento */ } setPalabraOff(true); };
   const freshStart = new Date().getDay() === 1 || t.endsWith('-01');
-  const pausado = freshStart && !paginaOff && !firstWeek ? s.habits.find((h) => h.archived && s.marks.some((m) => m.habitId === h.id)) : undefined;
+  const pausado = freshStart && !paginaOff && !firstWeek && !pidePalabra ? s.habits.find((h) => h.archived && s.marks.some((m) => m.habitId === h.id)) : undefined;
   const cerrarPagina = (retomar: boolean) => {
     try { localStorage.setItem('tesela:pagina', t); } catch { /* sin almacenamiento */ }
     setPaginaOff(true);
@@ -205,6 +212,30 @@ export default function Hoy() {
               </Pressable>
             </Press>
           </Enter>
+        ) : null}
+
+        {pidePalabra && !empty ? (
+          <Enter dy={8} style={{ marginBottom: 14 }}>
+            <View style={{ borderRadius: 18, padding: 16, paddingRight: 44, backgroundColor: C.tarjeta, borderWidth: 1, borderColor: SHU + '66', overflow: 'hidden' }}>
+              <View style={{ position: 'absolute', right: -40, top: -40, width: 140, height: 140, borderRadius: 999, backgroundColor: SHU, opacity: 0.16, ...(Platform.OS === 'web' ? { filter: 'blur(36px)' } as any : {}) }} pointerEvents="none" />
+              <T v="small" style={{ color: SHU, letterSpacing: 1.4, fontWeight: '700' }}>KAKIZOME</T>
+              <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 19, letterSpacing: -0.5, color: C.hueso, marginTop: 2 }}>Tu palabra de {anioP}.</T>
+              <T v="sec" style={{ marginTop: 3 }}>Una sola, para que te acompañe todo el año.</T>
+              <Press onPress={() => setKakizome(true)} accessibilityRole="button" accessibilityLabel={`Escribir tu palabra de ${anioP}`} scaleTo={0.94}
+                style={{ alignSelf: 'flex-start', marginTop: 10, backgroundColor: C.hueso, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 }}>
+                <T style={{ fontFamily: F.texto, fontWeight: '700', fontSize: 13, color: C.negro }}>Escribirla</T>
+              </Press>
+              <Pressable onPress={cerrarPalabra} accessibilityRole="button" accessibilityLabel="Ahora no" hitSlop={10}
+                style={{ position: 'absolute', top: 8, right: 8, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+                <T v="small" style={{ fontSize: 18 }}>×</T>
+              </Pressable>
+            </View>
+          </Enter>
+        ) : null}
+        {anioP ? (
+          <Kakizome visible={kakizome} year={anioP} actual={s.palabras?.[anioP]} onClose={() => setKakizome(false)}
+            onSave={(pal) => set((p) => ({ ...p, palabras: { ...p.palabras, [anioP]: pal } }))}
+            onShare={(pal) => compartePalabra(pal, anioP).catch(() => nav.toast('No se ha podido compartir.'))} />
         ) : null}
 
         {pausado && !empty ? (
