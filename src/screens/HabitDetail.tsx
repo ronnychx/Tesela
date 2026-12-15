@@ -14,6 +14,7 @@ import MarkSheet from './MarkSheet';
 import { Llama } from '../Fuego';
 import { Piezas } from '../Piezas';
 import { Habit } from '../types';
+import { ORO, costuras, vueltasHabito } from '../kintsugi';
 
 export default function HabitDetail({ id }: { id: string }) {
   const { s, toggleMark, remove, updateHabit } = useStore();
@@ -26,6 +27,9 @@ export default function HabitDetail({ id }: { id: string }) {
   if (!h) return null;
   const t = today();
   const days = weekDays(t);
+  // Kintsugi: las vueltas de este hábito (sus huecos se unen con oro)
+  const vs = vueltasHabito(s.marks, h, t);
+  const cos = costuras(vs);
   const done = !!markOn(s.marks, h.id, t);
   const month = habitMonth(s.marks, h, monthKey(t));
   const all = marksOf(s.marks, h.id).sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -83,13 +87,23 @@ export default function HabitDetail({ id }: { id: string }) {
             <T v="h2" style={{ color: C.texto2 }}>{h.freq.kind === 'daily' ? 'días' : 'veces'}</T>
           </View>
           <T v="sec" style={{ marginTop: 4 }}>desde el {shortDate(h.createdAt)} · los que fallaste no restan</T>
+          {vs.length ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+              <View style={{ width: 18, height: 2.5, borderRadius: 2, backgroundColor: ORO }} />
+              <T v="small" style={{ color: ORO }}>Volviste {vs.length === 1 ? 'una vez' : `${vs.length} veces`}. {vs.length === 1 ? 'Unida' : 'Unidas'} con oro.</T>
+            </View>
+          ) : null}
           {!h.shared && (
             <View style={{ flexDirection: 'row', gap: 6, marginTop: 16 }}>
               {days.map((d, i) => {
                 const m = !!markOn(s.marks, h.id, d);
+                const vuelta = cos.vuelta.has(d);
                 return (
                   <View key={d} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-                    {m ? <Grad color={h.color} w={'100%'} h={30} r={9} /> : <View style={{ width: '100%', height: 30, borderRadius: 9, backgroundColor: d > t ? 'transparent' : C.elevado, borderWidth: d === t ? 2 : 0, borderColor: color.a }} />}
+                    {cos.hueco.has(d) ? (
+                      <View style={{ width: '100%', height: 30, justifyContent: 'center' }}><View style={{ height: 2.5, marginHorizontal: -4, borderRadius: 2, backgroundColor: ORO }} /></View>
+                    ) : m ? <View style={{ width: '100%', borderRadius: 9, borderWidth: vuelta ? 2 : 0, borderColor: ORO }}><Grad color={h.color} w={'100%'} h={vuelta ? 26 : 30} r={vuelta ? 7 : 9} /></View>
+                      : <View style={{ width: '100%', height: 30, borderRadius: 9, backgroundColor: d > t ? 'transparent' : C.elevado, borderWidth: d === t ? 2 : 0, borderColor: color.a }} />}
                     <T v="small" style={{ fontSize: 11, color: d === t ? C.hueso : C.texto2 }}>{weekLabels()[i]}</T>
                   </View>
                 );

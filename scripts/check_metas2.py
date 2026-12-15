@@ -13,7 +13,7 @@ for d in ["2026-11-02", "2026-11-20", "2026-11-24", "2026-11-28"]:
 for i, d in enumerate(["2026-12-01", "2026-12-04", "2026-12-08", "2026-12-11", "2026-12-14"]):
     marks.append({"habitId": "h1", "date": d, "value": 8 + i, "unit": "km", "note": "12 km, ya casi" if i == 4 else None})
 marks = [{k: v for k, v in m.items() if v is not None} for m in marks]
-base = {"name": "Ronny", "gender": "m", "onboarded": True, "onboardedAt": "2026-10-01", "installedAt": "2026-10-01", "seenVersion": "beta 0.16",
+base = {"name": "Ronny", "gender": "m", "onboarded": True, "onboardedAt": "2026-10-01", "installedAt": "2026-10-01", "seenVersion": "beta 0.17",
   "habits": [H("h1", "Correr", "azul", metaId="m1"), H("h2", "Piano", "rosa", {"kind": "daily"})],
   "metas": [{"id": "m1", "name": "Media maratón", "why": "Demostrarme que puedo", "color": "azul", "createdAt": "2026-10-01"}],
   "marks": marks, "goals": [], "entries": [], "priorities": [], "settings": {"weekStart": "lun", "reduceMotion": False}}

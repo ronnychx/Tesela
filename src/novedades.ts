@@ -2,6 +2,14 @@
 // Al publicar una versión: sube VERSION en web.ts y añade su entrada arriba del todo.
 export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
   {
+    v: 'beta 0.17',
+    fecha: '15 dic 2026',
+    items: [
+      'Kintsugi: en Japón, la cerámica rota se repara con oro y la grieta se luce. Ahora, cuando paras y vuelves, el hueco se une con oro.',
+      'Lo verás en la semana de cada hábito, en el camino de tus metas y como venas doradas en el bonsái: hoy, en el recap y en la imagen para compartir.',
+    ],
+  },
+  {
     v: 'beta 0.16',
     fecha: '15 dic 2026',
     items: [

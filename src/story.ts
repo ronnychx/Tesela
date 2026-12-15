@@ -2,6 +2,7 @@
 // para que la barra de perfil de arriba y la caja de respuesta de abajo (Instagram, TikTok, WhatsApp) no tapen nada.
 import { Habit } from './types';
 import { C, F, PALETTE } from './theme';
+import { pintaVetas } from './kintsugi';
 import { GOLD_EDGE, goldLevel, loadMask } from './Bonsai';
 
 export const STORY_W = 1080, STORY_H = 1920;
@@ -15,7 +16,7 @@ const loadImg = (src: string) => new Promise<HTMLImageElement>((res, rej) => {
 });
 
 // El bonsái pintado a mano: franjas de color desde la maceta y recortado con la silueta del logo.
-async function bonsaiCanvas(fill: { habit: Habit; share: number }[], w: number, h: number, gold: number) {
+async function bonsaiCanvas(fill: { habit: Habit; share: number }[], w: number, h: number, gold: number, vetas = 0) {
   const mask = await loadImg(await loadMask());
   const cv = document.createElement('canvas');
   cv.width = Math.round(w); cv.height = Math.round(h);
@@ -32,6 +33,7 @@ async function bonsaiCanvas(fill: { habit: Habit; share: number }[], w: number, 
     ctx.fillRect(0, y - hh, cv.width, hh + 0.5);
     y -= hh;
   }
+  pintaVetas(ctx, vetas, cv.width, cv.height); // kintsugi: venas de oro, recortadas con la silueta
   ctx.globalCompositeOperation = 'destination-in';
   // misma colocación que la máscara CSS (contain, centrada)
   const r = Math.min(cv.width / mask.width, cv.height / mask.height);
@@ -68,7 +70,7 @@ async function bonsaiCanvas(fill: { habit: Habit; share: number }[], w: number, 
 export async function composeStory(
   cardUrl: string, cardW: number, cardH: number,
   bonsai: { x: number; y: number; w: number; h: number } | null,
-  fill: { habit: Habit; share: number }[], glow?: Habit, gold = 0,
+  fill: { habit: Habit; share: number }[], glow?: Habit, gold = 0, vetas = 0,
 ) {
   const cv = document.createElement('canvas');
   cv.width = STORY_W; cv.height = STORY_H;
@@ -102,7 +104,7 @@ export async function composeStory(
   ctx.restore();
   if (bonsai) {
     const k = 1.5; // se pinta a más resolución y se reduce
-    const { cv: b, pad } = await bonsaiCanvas(fill, bonsai.w * s * k, bonsai.h * s * k, gold);
+    const { cv: b, pad } = await bonsaiCanvas(fill, bonsai.w * s * k, bonsai.h * s * k, gold, vetas);
     const p = pad / k;
     ctx.drawImage(b, x0 + bonsai.x * s - p, y0 + bonsai.y * s - p, bonsai.w * s + p * 2, bonsai.h * s + p * 2);
   }
@@ -111,7 +113,7 @@ export async function composeStory(
 
 // Fondo de pantalla: el bonsái del mes solo, sobre negro, a la medida del móvil.
 // Va por debajo del centro para que no lo tape el reloj de la pantalla de bloqueo, y con el mes en pequeño.
-export async function composeWallpaper(fill: { habit: Habit; share: number }[], glow: Habit | undefined, gold: number, label: string) {
+export async function composeWallpaper(fill: { habit: Habit; share: number }[], glow: Habit | undefined, gold: number, label: string, vetas = 0) {
   const sc = (globalThis as any).screen;
   const dpr = Math.min(3, (globalThis as any).devicePixelRatio || 3);
   let W = Math.round((sc?.width || 393) * dpr), H = Math.round((sc?.height || 852) * dpr);
@@ -133,7 +135,7 @@ export async function composeWallpaper(fill: { habit: Habit; share: number }[], 
   }
   const bw = W * 0.5, bh = bw * (703 / 844);
   const q = 1.5;
-  const { cv: b, pad } = await bonsaiCanvas(fill, bw * q, bh * q, gold);
+  const { cv: b, pad } = await bonsaiCanvas(fill, bw * q, bh * q, gold, vetas);
   const p = pad / q;
   ctx.drawImage(b, cx - bw / 2 - p, cy - bh / 2 - p, bw + p * 2, bh + p * 2);
   ctx.fillStyle = 'rgba(244,242,236,0.42)';

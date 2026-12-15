@@ -11,6 +11,7 @@ import Bonsai from '../Bonsai';
 import { closedMetas, fecha, metaDays } from '../metas';
 import { useNav } from '../nav';
 import { composeStory, composeWallpaper } from '../story';
+import { ORO } from '../kintsugi';
 import { isIOS } from '../web';
 import { toPng } from 'html-to-image';
 
@@ -53,6 +54,7 @@ export default function Recaps() {
     return { m, n, got, text };
   }).filter((x) => x.got || (x.n > 0 && !(x.m.closed && x.m.closed.date < (mode === 'month' ? key + '-01' : days[0])))).sort((a, b) => Number(b.got) - Number(a.got) || b.n - a.n).slice(0, 2);
   const hora = horaLine(s.marks, new Set(habits.map((h) => h.id)), inPeriod);
+  const vetas = Math.min(3, rc.returns); // kintsugi: una vena de oro por cada vuelta
   const extra = (rc.priorities > 0 ? 1 : 0) + (rc.returns > 0 ? 1 : 0) + (hora ? 1 : 0);
   const maxLines = (rc.goals.length || metaLines.length ? 4 : 5) - (metaLines.length > 1 ? 1 : 0) - (extra >= 2 ? extra - 1 : 0) - (rc.sub.length > 38 ? 1 : 0); // si la frase ocupa dos líneas, un hábito menos
   // Brillo del borde dorado: parte de los días del periodo con la prioridad cumplida.
@@ -81,7 +83,7 @@ export default function Recaps() {
       // Safari (iPhone) a veces deja fuera fuentes o dibujos en la primera pasada: se hace una de calentamiento.
       if (isIOS()) await toPng(node, opts).catch(() => null);
       const cardUrl = await toPng(node, opts);
-      const url = await composeStory(cardUrl, W, H, bonsai, rc.fill, top, goldK);
+      const url = await composeStory(cardUrl, W, H, bonsai, rc.fill, top, goldK, vetas);
       setImg(url);
     } catch {
       setImg('error');
@@ -95,7 +97,7 @@ export default function Recaps() {
   const makeFondo = async () => {
     if (Platform.OS !== 'web') return;
     setBusy(true);
-    try { setFondo(await composeWallpaper(rc.fill, top, goldK, `${monthName(key).charAt(0).toUpperCase()}${monthName(key).slice(1)} · Tesela`)); } catch { setFondo('error'); } finally { setBusy(false); }
+    try { setFondo(await composeWallpaper(rc.fill, top, goldK, `${monthName(key).charAt(0).toUpperCase()}${monthName(key).slice(1)} · Tesela`, vetas)); } catch { setFondo('error'); } finally { setBusy(false); }
   };
 
   const share = async (src = img, name = 'tesela.png') => {
@@ -140,7 +142,7 @@ export default function Recaps() {
 
             <>
                 <View style={{ alignItems: 'center', marginTop: 16 }}>
-                  <Bonsai key={mode === 'month' ? key : days[0]} fill={rc.fill} width={132} instant={exporting} reduce={reduce} gold={goldK} />
+                  <Bonsai key={mode === 'month' ? key : days[0]} fill={rc.fill} width={132} instant={exporting} reduce={reduce} gold={goldK} vetas={vetas} />
                 </View>
                 <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 30, lineHeight: 31, letterSpacing: -1.3, color: C.hueso, marginTop: 14 }}>
                   Tu bonsái{'\n'}{mode === 'month' ? `de ${monthName(key)}` : 'de la semana'}.
@@ -155,7 +157,7 @@ export default function Recaps() {
                       </View>
                     )}
                     {rc.returns > 0 && (
-                      <T v="small" style={{ fontSize: 12.5, color: '#c9c6be', paddingLeft: rc.priorities > 0 ? 14 : 0 }}>Volviste {rc.returns === 1 ? 'una vez' : `${rc.returns} veces`} después de parar unos días.</T>
+                      <T v="small" style={{ fontSize: 12.5, color: '#c9c6be', paddingLeft: rc.priorities > 0 ? 14 : 0 }}>Volviste {rc.returns === 1 ? 'una vez' : `${rc.returns} veces`} después de parar unos días. <T v="small" style={{ fontSize: 12.5, color: ORO }}>{rc.returns === 1 ? 'Unida con oro.' : 'Unidas con oro.'}</T></T>
                     )}
                     {hora ? <T v="small" style={{ fontSize: 12.5, color: '#c9c6be', paddingLeft: rc.priorities > 0 ? 14 : 0 }}>{hora}</T> : null}
                   </View>

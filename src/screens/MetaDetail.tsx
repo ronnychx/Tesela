@@ -6,8 +6,9 @@ import { useStore } from '../store';
 import { useNav } from '../nav';
 import { BackIcon, Btn, Chevron, Glow, T } from '../ui';
 import { C, F, PALETTE } from '../theme';
-import { caminoMonths, fecha, habitsOf, metaCapitulos, metaEvolution } from '../metas';
+import { caminoMonths, fecha, habitsOf, metaCapitulos, metaDays, metaEvolution } from '../metas';
 import { Daruma, useDaruma } from '../Daruma';
+import { ORO, costuras, vueltas } from '../kintsugi';
 import { Sobre } from './MetaRitual';
 import { entryText } from '../hice';
 import { freqLabel, markOn } from '../stats';
@@ -37,6 +38,9 @@ export default function MetaDetail({ id }: { id: string }) {
     else d.wobble();
   };
   const carta = m.carta;
+  // Kintsugi: los huecos de 10 días o más tras los que volviste, unidos con oro
+  const vs = vueltas(metaDays(s, m), 10);
+  const cos = costuras(vs);
 
   return (
     <View style={{ flex: 1, overflow: 'hidden' }}>
@@ -80,15 +84,19 @@ export default function MetaDetail({ id }: { id: string }) {
               <View key={row.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <T v="small" style={{ width: 30, fontSize: 12, textTransform: 'capitalize' }}>{row.label}</T>
                 <View style={{ flex: 1, flexDirection: 'row', gap: 2 }}>
-                  {row.days.map((d) => (
+                  {row.days.map((d) => cos.hueco.has(d.d) ? (
+                    <View key={d.d} style={{ flex: 1, height: 14, justifyContent: 'center', marginHorizontal: -1 }}>
+                      <View style={{ height: 2, borderRadius: 1, backgroundColor: ORO, opacity: 0.9 }} />
+                    </View>
+                  ) : (
                     <View key={d.d} style={{ flex: 1, height: 14, borderRadius: 2,
                       backgroundColor: d.on ? c.a : d.future || d.before ? 'transparent' : C.borde,
-                      borderWidth: d.d === t && !m.closed ? 1 : 0, borderColor: C.hueso }} />
+                      borderWidth: cos.vuelta.has(d.d) ? 1.5 : d.d === t && !m.closed ? 1 : 0, borderColor: cos.vuelta.has(d.d) ? ORO : C.hueso }} />
                   ))}
                 </View>
               </View>
             ))}
-            <T v="small">Cada pieza es un día que hiciste algo por ella.</T>
+            <T v="small">Cada pieza es un día que hiciste algo por ella.{vs.length ? ' En oro, las veces que paraste y volviste.' : ''}</T>
           </View>
 
           {caps.length ? (

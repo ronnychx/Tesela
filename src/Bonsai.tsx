@@ -4,6 +4,7 @@ import { Image, Platform } from 'react-native';
 import { Habit } from './types';
 import { C, grad } from './theme';
 import { WEB_ANIM, anim } from './motion';
+import { ORO, ORO_BRILLO, RAMAS, VETAS, VETA_H } from './kintsugi';
 
 const RATIO = 703 / 844;
 
@@ -21,7 +22,7 @@ export const loadMask = async () => {
   return maskCache;
 };
 
-type Props = { fill: { habit: Habit; share: number }[]; width: number; instant?: boolean; reduce?: boolean; gold?: number }; // gold: 0–1, cuánto brilla el borde
+type Props = { fill: { habit: Habit; share: number }[]; width: number; instant?: boolean; reduce?: boolean; gold?: number; vetas?: number }; // gold: 0–1, cuánto brilla el borde. vetas: venas de oro (kintsugi), una por vuelta, hasta 3
 
 // Borde dorado (cuando hay prioridades cumplidas): contorno con drop-shadow sobre la silueta y un brillo que respira.
 // Hay 5 niveles: cuantas más prioridades cumplidas en el periodo, más brilla.
@@ -53,7 +54,7 @@ const START = 380; // espera a que termine la entrada de la pantalla
 // Tarda entre 1,5 s (casi vacío) y 2,2 s (lleno), para que se vea subir aunque el mes vaya flojo.
 const fillTime = (sum: number) => 1500 + 700 * Math.min(1, sum);
 
-export default function Bonsai({ fill, width, instant, reduce, gold }: Props) {
+export default function Bonsai({ fill, width, instant, reduce, gold, vetas = 0 }: Props) {
   const height = Math.round(width * RATIO);
   const [mask, setMask] = useState<string | null>(maskCache);
   const [lit, setLit] = useState(!!reduce);
@@ -96,6 +97,22 @@ export default function Bonsai({ fill, width, instant, reduce, gold }: Props) {
     if (gone.length) { const done = () => setGhosts([]); if (a) a.onfinish = done; else done(); }
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Kintsugi: las venas de oro se dibujan solas, como un pincel, cuando el bonsái ya está lleno (y al aparecer una nueva)
+  const nV = Math.max(0, Math.min(3, vetas));
+  const vetasRef = useRef<SVGSVGElement | null>(null);
+  const vistas = useRef(0);
+  useEffect(() => {
+    if (!lit || !vetasRef.current) return;
+    const paths = [...vetasRef.current.querySelectorAll('path')] as SVGPathElement[];
+    paths.forEach((el) => {
+      const i = Number(el.dataset.i);
+      if (i < vistas.current || reduce || instant || !WEB_ANIM) { el.style.strokeDashoffset = '0'; return; }
+      el.style.strokeDashoffset = '0';
+      anim(el, [{ strokeDashoffset: 100 } as any, { strokeDashoffset: 0 } as any], { duration: 1300, delay: (i - vistas.current) * 350 + (el.dataset.r ? 900 : 0), easing: 'cubic-bezier(.5,0,.3,1)', fill: 'backwards' });
+    });
+    vistas.current = nV;
+  }, [lit, nV]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (Platform.OS !== 'web') {
     return <Image source={{ uri: './tree.png' }} style={{ width, height, opacity: 0.9 }} resizeMode="contain" />;
   }
@@ -104,7 +121,7 @@ export default function Bonsai({ fill, width, instant, reduce, gold }: Props) {
   if (instant) return React.createElement('div', { 'data-bonsai': '1', style: { width, height } });
 
   const url = `url(${mask ?? './tree.png'})`;
-  const label = total >= 0.999 ? 'Bonsái lleno' : `Bonsái lleno hasta ${total < 0.05 ? 'casi nada' : 'una parte'}`;
+  const label = (total >= 0.999 ? 'Bonsái lleno' : `Bonsái lleno hasta ${total < 0.05 ? 'casi nada' : 'una parte'}`) + (nV ? `, con ${nV === 1 ? 'una vena' : `${nV} venas`} de oro` : '');
   const tree = React.createElement(
     'div',
     {
@@ -129,6 +146,16 @@ export default function Bonsai({ fill, width, instant, reduce, gold }: Props) {
         ref: (el: HTMLElement | null) => { cover.current = el; },
         style: { position: 'absolute', left: 0, right: 0, top: 0, height: '100%', background: C.elevado, transform: `translateY(${-total * 100}%)`, willChange: 'transform' },
       }),
+      // Kintsugi: venas de oro por encima, recortadas con la silueta
+      nV ? React.createElement('svg', {
+        key: 'vetas', ref: (el: SVGSVGElement | null) => { vetasRef.current = el; },
+        viewBox: `0 0 100 ${VETA_H}`, preserveAspectRatio: 'none',
+        style: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', pointerEvents: 'none', overflow: 'visible' },
+      }, VETAS.slice(0, nV).flatMap((d, i) => [
+        React.createElement('path', { key: `b${i}`, 'data-i': i, d, pathLength: 100, fill: 'none', stroke: ORO_BRILLO, strokeOpacity: 0.3, strokeWidth: 4.2, strokeLinecap: 'round', strokeLinejoin: 'round', style: { strokeDasharray: 100, strokeDashoffset: lit ? 0 : 100 } }),
+        React.createElement('path', { key: `v${i}`, 'data-i': i, d, pathLength: 100, fill: 'none', stroke: ORO, strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', style: { strokeDasharray: 100, strokeDashoffset: lit ? 0 : 100 } }),
+        React.createElement('path', { key: `r${i}`, 'data-i': i, 'data-r': 1, d: RAMAS[i], pathLength: 100, fill: 'none', stroke: ORO, strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round', style: { strokeDasharray: 100, strokeDashoffset: lit ? 0 : 100 } }),
+      ])) : null,
     ],
   );
   if (!gold) return tree;

@@ -5,7 +5,7 @@ URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/'
 OUT = '/tmp/v015'; os.makedirs(OUT, exist_ok=True)
 t = date.today(); D = lambda n: (t + timedelta(n)).isoformat()
 H = lambda i, n, c, f={"kind": "daily"}, **k: dict({"id": i, "name": n, "color": c, "freq": f, "createdAt": D(-60)}, **k)
-base = {"name": "Ronny", "gender": "m", "onboarded": True, "onboardedAt": D(-60), "installedAt": D(-60), "seenVersion": "beta 0.16",
+base = {"name": "Ronny", "gender": "m", "onboarded": True, "onboardedAt": D(-60), "installedAt": D(-60), "seenVersion": "beta 0.17",
   "habits": [H("h1", "Leer", "morado"), H("h2", "Correr", "azul", {"kind": "weekly", "times": 3})],
   "metas": [], "marks": [{"habitId": "h1", "date": D(-1)}], "goals": [], "entries": [], "priorities": [], "settings": {"weekStart": "lun", "reduceMotion": False}}
 errs = []

@@ -24,6 +24,7 @@ import { browserKind } from '../web';
 import { recapIntent } from '../recap';
 import { HORA_MINIMO, aunque, despues } from '../ancla';
 import { Kakizome, SHU, compartePalabra, ventanaPalabra } from '../Kakizome';
+import { umbralParo } from '../kintsugi';
 
 export default function Hoy() {
   const { s, set, toggleMark } = useStore();
@@ -59,6 +60,11 @@ export default function Hoy() {
   const glowColors = [...new Set(fill.map((f) => f.habit.color))];
   const allColors = [...new Set(due.map((h) => h.color))];
 
+  // Kintsugi: hábitos a los que vuelves hoy tras parar (su hueco se une con oro). Una vena en el bonsái de hoy.
+  const lastBefore = (id: string) => s.marks.reduce((a, m) => (m.habitId === id && m.date < t && m.date > a ? m.date : a), '');
+  const hueco = (h: Habit) => { const l = lastBefore(h.id); return l ? daysBetween(l, t) : 0; };
+  const vuelveHoy = doneMarks.some(({ h }) => hueco(h) >= umbralParo(h));
+
   // Días seguidos sin ninguna marca justo antes de hoy (0 si ayer hubo algo o si nunca ha marcado nada).
   const pauseBefore = () => {
     if (s.marks.some((m) => m.date === t)) return 0;
@@ -92,7 +98,9 @@ export default function Hoy() {
     }
     if (metaOf(s, h)) setAsk(h.id); // va hacia una meta: «¿Qué hiciste?» en la propia fila
     else if (h.unit) setSheet(h);
-    if (pause >= 2) nav.toast(`Volviste tras ${pause} días sin marcar. ${h.name}, hecho.`);
+    const gap = hueco(h);
+    if (gap >= umbralParo(h)) nav.toast(`Volviste a ${h.name} tras ${gap - 1} días. Lo roto, unido con oro.`);
+    else if (pause >= 2) nav.toast(`Volviste tras ${pause} días sin marcar. ${h.name}, hecho.`);
     else if (!h.unit && !metaOf(s, h)) { // con meta, la propia línea de «¿Qué hiciste?» ya confirma (un aviso la taparía)
       const wk = weekCount(s.marks, h, t) + 1;
       nav.toast(h.freq.kind === 'weekly' ? `${h.name}: ${Math.min(wk, h.freq.times)} de ${h.freq.times} esta semana. Hecho.` : h.freq.kind === 'days' && !dueOn(h, t) ? `${h.name}: hoy no tocaba. Hecho.` : `${h.name}. Hecho.`);
@@ -184,7 +192,7 @@ export default function Hoy() {
         {empty ? null : (
           <View style={{ alignItems: 'center', marginTop: -4, marginBottom: 18 }}>
             <Glows colors={glowColors} all={allColors} gold={!!prio?.done} progress={due.length ? dueDone / due.length : 0} reduce={reduce} />
-            <Bonsai fill={fill} width={height < 620 ? 92 : height < 720 ? 124 : 156} reduce={reduce} gold={prio?.done ? 1 : 0} />
+            <Bonsai fill={fill} width={height < 620 ? 92 : height < 720 ? 124 : 156} reduce={reduce} gold={prio?.done ? 1 : 0} vetas={vuelveHoy ? 1 : 0} />
             {burst ? <DiaCompleto key={burst} colors={glowColors} size={height < 620 ? 92 : height < 720 ? 124 : 156} /> : null}
             <Enter key={`${dueDone}/${due.length}`} dy={6} duration={260} scale={0.96} style={{ marginTop: 8 }}>
             {due.length === 0 || dueDone === due.length ? (
