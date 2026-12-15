@@ -2,6 +2,15 @@
 // Al publicar una versión: sube VERSION en web.ts y añade su entrada arriba del todo.
 export const NOVEDADES: { v: string; fecha: string; items: string[] }[] = [
   {
+    v: 'beta 0.16',
+    fecha: '15 dic 2026',
+    items: [
+      'Metas con daruma: al crear una meta le pintas un ojo; el otro, el día que la consigues. Si lo tocas, se tambalea y se levanta.',
+      'Carta a tu yo del futuro: escríbete algo al empezar una meta. Se queda cerrada hasta que la consigas, y puedes contestarle.',
+      'Su historia, por capítulos: cada mes de una meta se cuenta solo, con lo que hiciste y tus frases de «¿Qué hiciste?».',
+    ],
+  },
+  {
     v: 'beta 0.15',
     fecha: '15 dic 2026',
     items: [

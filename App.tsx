@@ -10,6 +10,7 @@ import Metas from './src/screens/Metas';
 import MetaDetail from './src/screens/MetaDetail';
 import MetaTesela from './src/screens/MetaTesela';
 import { CerrarSheet, Conseguida, CrearMeta, ElegirSheet, UnirSheet } from './src/screens/MetaSheets';
+import { CartaMeta, RitualMeta } from './src/screens/MetaRitual';
 import { dueMeta } from './src/metas';
 import { askNotify, syncReminders } from './src/remind';
 import Recaps from './src/screens/Recaps';
@@ -60,6 +61,8 @@ function Shell() {
   const [unir, setUnir] = useState<string | null>(null);
   const [cerrar, setCerrar] = useState<{ id: string | null; due?: boolean }>({ id: null });
   const [party, setParty] = useState<string | null>(null);
+  const [ritual, setRitual] = useState<string | null>(null);
+  const [carta, setCarta] = useState<string | null>(null);
   const fade = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -111,6 +114,8 @@ function Shell() {
     openUnir: (habitId: string) => setUnir(habitId),
     openCerrar: (metaId: string, due?: boolean) => setCerrar({ id: metaId, due }),
     celebrate: (metaId: string) => setParty(metaId),
+    openRitual: (metaId: string) => setRitual(metaId),
+    openCarta: (metaId: string) => setCarta(metaId),
   }), [tab, toast]);
   const closeCreate = useCallback(() => setCreate((c) => ({ ...c, open: false })), []);
 
@@ -180,6 +185,8 @@ function Shell() {
           <UnirSheet habitId={unir} onClose={() => setUnir(null)} />
           <CerrarSheet metaId={cerrar.id} due={cerrar.due} onClose={() => setCerrar({ id: null })} />
           <Conseguida metaId={party} onClose={() => setParty(null)} />
+          <RitualMeta metaId={ritual} onClose={() => setRitual(null)} />
+          <CartaMeta metaId={carta} onClose={() => setCarta(null)} />
           <InstalarGuia visible={installOpen} onClose={() => setInstallOpen(false)} onInstalled={markInstalled} />
           <NovedadesSheet solo visible={showNews} onClose={() => set((p) => ({ ...p, seenVersion: VERSION }))} />
           {splash ? <Splash ready={ready} onDone={() => setSplash(false)} /> : null}

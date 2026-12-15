@@ -127,3 +127,61 @@ export function caminoMonths(s: State, m: Meta) {
   // No se enseñan los meses de antes de crear la meta
   return out.filter((r) => r.days.some((x) => !x.before));
 }
+
+// ── La historia por capítulos: uno por mes, desde que empezó. Frases sin cifras, salvo el dato que apuntaste.
+export type Capitulo = { n: number; titulo: string; lineas: string[]; cita?: string; enCurso: boolean };
+const capi = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+export function metaCapitulos(s: State, m: Meta): Capitulo[] {
+  const habits = habitsOf(s, m);
+  const byId = new Map(habits.map((h) => [h.id, h]));
+  const end = m.closed?.date ?? today();
+  const marks = s.marks.filter((k) => byId.has(k.habitId) && k.date >= m.createdAt && k.date <= end);
+  const allDays = [...new Set(marks.map((k) => k.date))].sort();
+  const out: Capitulo[] = [];
+  const thisYear = today().slice(0, 4);
+  let mk = monthKey(m.createdAt);
+  const last = monthKey(end);
+  let n = 0;
+  while (mk <= last && n < 60) {
+    n++;
+    const ms = marks.filter((k) => monthKey(k.date) === mk);
+    const days = [...new Set(ms.map((k) => k.date))].sort();
+    const lineas: string[] = [];
+    if (n === 1) {
+      lineas.push(`Empezaste el ${fecha(m.createdAt)}.${m.ojos?.uno && monthKey(m.ojos.uno) === mk ? ' Pintaste el primer ojo.' : ''}${m.carta && monthKey(m.carta.at) === mk ? ' Te escribiste una carta.' : ''}`);
+    }
+    // ¿volviste este mes tras una semana o más sin nada?
+    const prev = allDays.filter((d) => d < `${mk}-01`).pop();
+    const vuelta = days.some((d, i) => { const antes = i ? days[i - 1] : prev; return !!antes && daysBetween(antes, d) >= 10; }); // parar: 10 días o más sin nada
+    if (!days.length) { if (!(n === 1 && m.closed)) lineas.push(n === 1 ? 'Aún sin días por ella.' : 'Un mes en pausa. También pasa.'); }
+    else {
+      const d = days.length;
+      lineas.push(vuelta ? (d >= 10 ? 'Paraste, volviste y le diste fuerte.' : 'Paraste y volviste.') : d >= 20 ? 'Casi todos los días hiciste algo por ella.' : d >= 10 ? 'Muchos días hiciste algo por ella.' : d >= 4 ? 'Algunos días, a tu ritmo.' : `${capi(veces(d))}, por ella.`);
+      if (habits.length > 1) {
+        const cnt = new Map<string, number>();
+        ms.forEach((k) => cnt.set(k.habitId, (cnt.get(k.habitId) ?? 0) + 1));
+        const top = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0];
+        if (top) lineas.push(`Sobre todo, ${byId.get(top[0])!.name}.`);
+      }
+      // el dato del mes: del primero al mejor, en la unidad que más apuntaste
+      const pts = ms.filter((k) => k.value != null).map((k) => ({ d: k.date, v: k.value!, u: markUnit(k, byId.get(k.habitId)) })).filter((p) => p.u).sort((a, b) => (a.d < b.d ? -1 : 1));
+      const us = new Map<string, number>();
+      pts.forEach((p) => us.set(p.u, (us.get(p.u) ?? 0) + 1));
+      const u = [...us.entries()].sort((a, b) => b[1] - a[1])[0];
+      if (u && u[1] >= 2) {
+        const serie = pts.filter((p) => p.u === u[0]);
+        const best = serie.reduce((a, b) => (b.v > a.v ? b : a), serie[0]);
+        if (best.v > serie[0].v) lineas.push(`De ${fmtValue(serie[0].v, u[0])} a ${fmtValue(best.v, u[0])}.`);
+      }
+    }
+    if (mk === last && m.closed) lineas.push(m.closed.how === 'done' ? `Y el ${fecha(m.closed.date)}, llegaste.` : `Y el ${fecha(m.closed.date)}, la dejaste aquí.`);
+    const nota = ms.filter((k) => k.note && !k.min).sort((a, b) => (a.date < b.date ? 1 : -1))[0]?.note;
+    out.push({
+      n, enCurso: mk === monthKey(today()) && !m.closed,
+      titulo: `${capi(monthName(mk))}${mk.slice(0, 4) !== thisYear ? ` de ${mk.slice(0, 4)}` : ''}`,
+      lineas, cita: nota,
+    });
+    mk = monthKey(addDays(`${mk}-28`, 7));
+  }
+  return out;
+}

@@ -17,6 +17,8 @@ type Nav = {
   openUnir: (habitId: string) => void; // ¿hacia qué meta va este hábito?
   openCerrar: (metaId: string, due?: boolean) => void; // ¿la conseguiste?
   celebrate: (metaId: string) => void; // meta conseguida
+  openRitual: (metaId: string) => void; // al crear una meta: primer ojo del daruma y carta
+  openCarta: (metaId: string) => void; // escribir, abrir o contestar la carta de una meta
   askNotify: () => void; // pedir permiso de notificaciones (tras poner un recordatorio)
 };
 

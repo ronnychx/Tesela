@@ -15,6 +15,7 @@ import { today } from '../dates';
 import { Habit, Meta } from '../types';
 import Bonsai from '../Bonsai';
 import { fillOf } from './MetaSheets';
+import { Daruma } from '../Daruma';
 
 export default function Metas() {
   const { s, updateHabit } = useStore();
@@ -57,7 +58,7 @@ export default function Metas() {
               <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 24, lineHeight: 28, letterSpacing: -0.8, color: C.hueso, marginTop: 4 }}>{m.name}</T>
               {m.why ? <T style={{ fontFamily: F.acento, fontStyle: 'italic', fontWeight: '300', fontSize: 15, color: C.crema, marginTop: 2 }}>{m.why}</T> : null}
             </View>
-            <Bonsai fill={fillOf(hs, m)} width={50} reduce />
+            <Daruma color={m.color} size={46} uno={!!m.ojos?.uno} dos={!!m.ojos?.dos} />
           </Press>
           {hs.map((h) => <HabitRow key={h.id} h={h} />)}
           {hs.length === 0 ? (
@@ -145,7 +146,7 @@ export default function Metas() {
               <Press key={m.id} onPress={() => nav.push({ name: done ? 'metaTesela' : 'meta', id: m.id })} accessibilityRole="button" accessibilityLabel={`Ver ${m.name}`} scaleTo={0.98}
                 style={{ borderRadius: 16, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12,
                   backgroundColor: done ? 'rgba(241,236,196,0.07)' : C.tarjeta, borderWidth: 1, borderColor: done ? 'rgba(241,236,196,0.22)' : C.borde, opacity: done ? 1 : 0.7 }}>
-                <Bonsai fill={fillOf(habitsOf(s, m), m)} width={30} reduce />
+                <Daruma color={m.color} size={30} uno={!!m.ojos?.uno} dos={!!m.ojos?.dos} />
                 <View style={{ flex: 1 }}>
                   <T v="name">{m.name}</T>
                   <T v="small" style={{ color: '#b5b3ad' }}>{done ? `Conseguida el ${fecha(m.closed!.date)}` : `La dejaste el ${fecha(m.closed!.date)}`}</T>

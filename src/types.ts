@@ -29,7 +29,10 @@ export type Meta = {
   createdAt: string;
   closed?: { date: string; how: 'done' | 'left'; habits?: string[] }; // habits: los que iban hacia ella al cerrarla
   askedOn?: string; // último día en que se preguntó «¿la conseguiste?» al llegar la fecha
+  ojos?: { uno?: string; dos?: string }; // daruma: día en que se pintó cada ojo (uno al empezar, dos al conseguirla)
+  carta?: Carta; // carta a tu yo del futuro: se abre el día que la consigues
 };
+export type Carta = { texto: string; at: string; leida?: string; respuesta?: string };
 
 // value/unit: el dato del día (unit solo si el hábito no tiene unidad propia: sale de «¿Qué hiciste?»)
 export type Mark = { habitId: string; date: string; value?: number; unit?: string; note?: string; at?: string; min?: boolean }; // at: momento en que se marcó (ISO), solo si se marcó el mismo día. min: hecho en su versión mínima (cuenta igual)

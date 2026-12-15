@@ -34,9 +34,11 @@ function keyframes(spec: TwSpec) {
   return out;
 }
 
-export function Tw({ v, spec, duration, easing, delay = 0, style, children, origin }: {
+export function Tw({ v, spec, duration, easing, delay = 0, style, children, origin, iterations = 1, touch }: {
   v: Animated.Value; spec: TwSpec; duration: number; easing: string; delay?: number;
   style?: StyleProp<ViewStyle>; children?: React.ReactNode; origin?: string;
+  iterations?: number; // Infinity: en bucle (solo web)
+  touch?: boolean; // sus hijos se pueden tocar (por defecto no)
 }) {
   const ref = useRef<any>(null);
   useLayoutEffect(() => {
@@ -44,13 +46,13 @@ export function Tw({ v, spec, duration, easing, delay = 0, style, children, orig
     const el = ref.current as HTMLElement | null;
     if (!el?.animate) return;
     if (origin) el.style.transformOrigin = origin;
-    const list = keyframes(spec).map((kf) => { try { return el.animate(kf, { duration, delay, easing, fill: 'both' }); } catch { return null; } });
+    const list = keyframes(spec).map((kf) => { try { return el.animate(kf, { duration, delay, easing, fill: 'both', iterations }); } catch { return null; } });
     return () => list.forEach((a) => a?.cancel());
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (WEB_ANIM) {
     // Primer fotograma ya en su sitio (por si el navegador tarda en arrancar la animación)
-    return <Animated.View ref={ref} pointerEvents="none" style={[style, spec.o ? { opacity: spec.o[1][0] } : null]}>{children}</Animated.View>;
+    return <Animated.View ref={ref} pointerEvents={touch ? 'box-none' : 'none'} style={[style, spec.o ? { opacity: spec.o[1][0] } : null]}>{children}</Animated.View>;
   }
   // Fuera de la web: Animated de siempre, con el mismo valor que mueve el padre
   const i = (t: Tramo) => v.interpolate({ inputRange: t[0], outputRange: t[1], extrapolate: 'clamp' });
@@ -61,7 +63,7 @@ export function Tw({ v, spec, duration, easing, delay = 0, style, children, orig
   if (spec.s) transform.push({ scale: i(spec.s) });
   if (spec.sx) transform.push({ scaleX: i(spec.sx) });
   if (spec.sy) transform.push({ scaleY: i(spec.sy) });
-  return <Animated.View pointerEvents="none" style={[style, spec.o ? { opacity: i(spec.o) } : null, transform.length ? { transform } : null]}>{children}</Animated.View>;
+  return <Animated.View pointerEvents={touch ? 'box-none' : 'none'} style={[style, spec.o ? { opacity: i(spec.o) } : null, transform.length ? { transform } : null]}>{children}</Animated.View>;
 }
 
 // Curvas equivalentes a las de Animated

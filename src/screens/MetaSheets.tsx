@@ -12,6 +12,8 @@ import { fecha, fechaTexto, habitsOf, metaOf, openMetas, parseFecha } from '../m
 import { freqLabel } from '../stats';
 import { Frequency, Habit, Meta } from '../types';
 import Bonsai from '../Bonsai';
+import { Daruma, useDaruma } from '../Daruma';
+import { Sobre } from './MetaRitual';
 
 function Option({ title, sub, onPress, strong }: { title: string; sub?: string; onPress: () => void; strong?: boolean }) {
   return (
@@ -91,8 +93,10 @@ export function CrearMeta({ open, editId, withHabit, onClose }: { open: boolean;
       });
       nav.toast('Cambios guardados.');
     } else {
-      addMeta({ name: name.trim(), why: why.trim() || undefined, date: d, color }, picked, nuevos);
-      nav.toast(`${name.trim()}: meta creada.`);
+      const id = addMeta({ name: name.trim(), why: why.trim() || undefined, date: d, color }, picked, nuevos);
+      onClose();
+      setTimeout(() => nav.openRitual(id), 280); // el daruma y la carta, al cerrarse la hoja
+      return;
     }
     onClose();
   };
@@ -244,12 +248,22 @@ export function CerrarSheet({ metaId, due, onClose }: { metaId: string | null; d
 
 // Meta conseguida: el momento más grande de la app.
 export function Conseguida({ metaId, onClose }: { metaId: string | null; onClose: () => void }) {
-  const { s, reopenMeta, updateHabit } = useStore();
+  const { s, reopenMeta, updateHabit, updateMeta } = useStore();
   const nav = useNav();
   const m = metaId ? s.metas.find((x) => x.id === metaId) : undefined;
   const [left, setLeft] = useState<string[]>([]);
-  useEffect(() => { setLeft([]); }, [metaId]);
+  // Primero, pintar el ojo que falta del daruma; luego, la fiesta
+  const [fase, setFase] = useState<'ojo' | 'fiesta'>('ojo');
+  const d = useDaruma();
+  useEffect(() => { setLeft([]); setFase(m?.ojos?.dos ? 'fiesta' : 'ojo'); }, [metaId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!m) return null;
+  const falta: 'uno' | 'dos' | undefined = !m.ojos?.uno ? 'uno' : !m.ojos?.dos ? 'dos' : undefined;
+  const pintar = (cual: 'uno' | 'dos') => {
+    const ojos = { ...m.ojos, [cual]: today() };
+    updateMeta(m.id, { ojos });
+    d.pinta(cual);
+    if (ojos.uno && ojos.dos) setTimeout(() => setFase('fiesta'), 1400);
+  };
   const habits = habitsOf(s, m);
   const finish = () => { left.forEach((id) => updateHabit(id, { archived: true })); onClose(); };
   return (
@@ -257,9 +271,27 @@ export function Conseguida({ metaId, onClose }: { metaId: string | null; onClose
       <View style={{ flex: 1, backgroundColor: C.negro, overflow: 'hidden' }}>
         <Glow color={PALETTE[m.color].a} size={680} style={{ top: -60, left: -150 }} />
         <Glow color="#f6d065" size={320} style={{ top: 120, left: 40 }} />
+        {fase === 'ojo' ? (
+          <View style={{ flex: 1, padding: 24, gap: 18, alignItems: 'center', justifyContent: 'center' }}>
+            <Enter dy={10} style={{ alignItems: 'center', gap: 6 }}>
+              <T v="label" style={{ color: '#f6d065' }}>{m.name}</T>
+              <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 32, lineHeight: 35, letterSpacing: -1.1, color: C.hueso, textAlign: 'center' }}>
+                {falta ? (falta === 'uno' && !m.ojos?.dos ? 'Píntale los ojos.' : 'Pinta el otro ojo.') : 'Te mira con los dos.'}
+              </T>
+            </Enter>
+            <Enter delay={150} dy={0} scale={0.85} duration={520}>
+              <Daruma color={m.color} size={200} uno={!!m.ojos?.uno} dos={!!m.ojos?.dos} pintaUno={d.pintaUno} pintaDos={d.pintaDos} tambalea={d.tambalea}
+                guia={falta} onOjo={pintar} onPress={d.wobble} />
+            </Enter>
+            <Enter delay={300} dy={8}>
+              <T v="sec" style={{ textAlign: 'center', maxWidth: 320 }}>{m.ojos?.uno ? `Lo pintaste el ${fecha(m.ojos.uno)}, al empezar. Hoy le toca al otro.` : 'Uno por empezar y otro por llegar.'}</T>
+            </Enter>
+            <Pressable onPress={() => setFase('fiesta')} accessibilityRole="button" style={{ padding: 8 }}><T v="small">Saltar</T></Pressable>
+          </View>
+        ) : (
         <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, paddingTop: 80, gap: 18, alignItems: 'center' }}>
           <Enter dy={0} scale={0.6} duration={900}>
-            <Bonsai fill={fillOf(habits, m)} width={156} gold={1} />
+            <Daruma color={m.color} size={150} uno={!!m.ojos?.uno} dos={!!m.ojos?.dos} onPress={d.wobble} tambalea={d.tambalea} />
           </Enter>
           <Enter delay={300} dy={14} duration={500} style={{ alignItems: 'center' }}>
             <T v="label" style={{ color: '#f6d065' }}>{fecha(m.closed?.date ?? today())}</T>
@@ -269,6 +301,16 @@ export function Conseguida({ metaId, onClose }: { metaId: string | null; onClose
           </Enter>
           <View style={{ flex: 1 }} />
           <Enter delay={700} dy={16} duration={420} style={{ alignSelf: 'stretch', gap: 8 }}>
+            {m.carta && !m.carta.leida ? (
+              <Press onPress={() => nav.openCarta(m.id)} accessibilityRole="button" accessibilityLabel="Abrir tu carta" scaleTo={0.98}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 18, padding: 16, backgroundColor: C.crema }}>
+                <Sobre size={30} color={C.negro} />
+                <View style={{ flex: 1 }}>
+                  <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 17, color: C.negro }}>Tienes una carta tuya.</T>
+                  <T v="small" style={{ color: C.cremaTexto }}>Del {fecha(m.carta.at.slice(0, 10))}. Ya puedes abrirla.</T>
+                </View>
+              </Press>
+            ) : null}
             {habits.length ? (
               <View style={{ borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: 'rgba(20,20,20,.88)', borderWidth: 1, borderColor: C.borde }}>
                 <T v="small" style={{ paddingTop: 4 }}>¿Sigues con sus hábitos?</T>
@@ -289,6 +331,7 @@ export function Conseguida({ metaId, onClose }: { metaId: string | null; onClose
             <Btn title="Deshacer" kind="ghost" onPress={() => { reopenMeta(m.id); onClose(); nav.toast(`${m.name} sigue abierta.`); }} />
           </Enter>
         </ScrollView>
+        )}
       </View>
     </Modal>
   );

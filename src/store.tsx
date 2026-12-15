@@ -260,7 +260,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       updateMeta: (id, patch) => set((p) => retone({ ...p, metas: p.metas.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
       linkHabit: (habitId, metaId) => set((p) => retone({ ...p, habits: p.habits.map((h) => (h.id === habitId ? { ...h, metaId: metaId ?? undefined } : h)) })),
       closeMeta: (id, how) => set((p) => ({ ...p, metas: p.metas.map((m) => (m.id === id ? { ...m, closed: { date: today(), how, habits: p.habits.filter((h) => h.metaId === id).map((h) => h.id) } } : m)) })),
-      reopenMeta: (id) => set((p) => ({ ...p, metas: p.metas.map((m) => (m.id === id ? { ...m, closed: undefined } : m)) })),
+      reopenMeta: (id) => set((p) => ({ ...p, metas: p.metas.map((m) => (m.id === id ? { ...m, closed: undefined, ojos: m.ojos?.uno ? { uno: m.ojos.uno } : undefined } : m)) })), // el segundo ojo se borra: aún no está conseguida
       updateHabit: (id, patch) => set((p) => ({ ...p, habits: p.habits.map((h) => (h.id === id ? { ...h, ...patch } : h)) })),
       remove: (kind, id) =>
         set((p) =>

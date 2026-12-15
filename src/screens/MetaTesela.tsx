@@ -13,6 +13,7 @@ import { isIOS } from '../web';
 import { MESES_CORTO } from '../dates';
 import Bonsai from '../Bonsai';
 import { fillOf } from './MetaSheets';
+import { Daruma } from '../Daruma';
 
 const W = 346, H = 615; // proporción de story 9:16
 const mes = (d: string) => `${MESES_CORTO[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
@@ -68,8 +69,13 @@ export default function MetaTesela({ id }: { id: string }) {
             marginLeft: (W * sc - W) / 2, marginRight: (W * sc - W) / 2, marginTop: (H * sc - H) / 2, marginBottom: (H * sc - H) / 2, transform: [{ scale: sc }] }}>
             <Glow color={c.a} size={380} style={{ top: 10, left: -110 }} />
             <Glow color="#f6d065" size={300} style={{ top: 150, right: -130 }} />
-            <T v="small" style={{ color: '#b5b3ad' }}>Tu Tesela de</T>
-            <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 32, lineHeight: 34, letterSpacing: -1.2, color: C.hueso }}>{m.name}</T>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <T v="small" style={{ color: '#b5b3ad' }}>Tu Tesela de</T>
+                <T style={{ fontFamily: F.display, fontWeight: '800', fontSize: 32, lineHeight: 34, letterSpacing: -1.2, color: C.hueso }}>{m.name}</T>
+              </View>
+              {m.ojos?.dos ? <Daruma color={m.color} size={44} uno dos /> : null}
+            </View>
             <View style={{ alignItems: 'center', marginVertical: 18 }}>
               <Bonsai fill={fill} width={150} instant={exporting} reduce={reduce} gold={0.6} />
             </View>
